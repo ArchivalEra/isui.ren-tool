@@ -1,0 +1,24 @@
+{
+  "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
+  "knobs_sha256": "9a9c859f3ceac27a447d75d1794b58269c3f0ea0d8a32758fab2e071050bab67",
+  "local_scripts": {
+    "reflect-local/check_doc_paths.py": "d3ccf00e2f75d7b91e433f554984ebaefcd56a6736843e113bde139dd46a97eb",
+    "reflect-local/check_links.py": "59142df55d77c8b69b77c1f4111889b05960be225703257a0c38cc2de6e52fa1",
+    "reflect-local/check_whitelist.py": "fb5898176a3b46f7b2bd47d014d5c9d82f0eba1e008b157b9e0b499fc6cd6c60",
+    "reflect-local/hook.py": "26757505c7ce99de034c25ef1b5161c4d635e6767fa8cd8a726e586874167f29"
+  },
+  "policy_files": {
+    "secrets.json": "c7ed659a683c9d38be547b1cf0ef9ac173126dcee7a01cdd752408b5d68e8eac"
+  },
+  "questions": {
+    "questions/01-example.md": "503052d761597bcf6bd8adab1c18fc97d0859b1c7373463d43e2b3149e46a72e"
+  },
+  "repo": "ArchivalEra/isui.ren-tool",
+  "revoked_ids": [],
+  "schema": 2,
+  "suite_seq": 50,
+  "suite_tree_sha256": "0aeee019414e7692224ab065b58e353676a25e07b97ddadf2aa5f428abc26041",
+  "upstream_ref": "refs/heads/main",
+  "upstream_repo": "ArchivalEra/Einfacht",
+  "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"
+}
