@@ -66,6 +66,13 @@
     {
       "argv": [
         "{python}",
+        "reflect-local/check_site_contract.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
         "zreflect/check_facts_replay.py"
       ]
     },

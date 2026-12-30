@@ -56,6 +56,7 @@
 # ---- local hooks & gates ----
 !/reflect-local/check_doc_paths.py
 !/reflect-local/check_links.py
+!/reflect-local/check_site_contract.py
 !/reflect-local/check_whitelist.py
 !/reflect-local/hook.py
 !/reflect-local/ruff.toml

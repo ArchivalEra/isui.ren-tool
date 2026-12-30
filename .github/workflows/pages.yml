@@ -101,6 +101,7 @@ jobs:
           python -m pip install --quiet 'cryptography==51.0.1'
           python zreflect/trust.py --verify-seal
           pnpm gates
+          python reflect-local/check_site_contract.py --dist dist
 
       - name: Setup GitHub Pages
         if: github.event_name != 'pull_request'

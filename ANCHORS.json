@@ -1,9 +1,10 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "aec23139921336134937b50c7e74d88ec24686a7624fc5a0734af3ce2d8cfaf3",
+  "knobs_sha256": "aa79f6831a7f7e7dc35da5ac44b95085f7d2df4913f876cc79abf0f2110ec475",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "c5f9354496e51d2f35fd165d6597266cee13ab5576413119a38f790f0e165ba6",
     "reflect-local/check_links.py": "59142df55d77c8b69b77c1f4111889b05960be225703257a0c38cc2de6e52fa1",
+    "reflect-local/check_site_contract.py": "43d5f1ec31a87e3fe681a2662b01958a785a7f6c676efb35f11167c89eb53416",
     "reflect-local/check_whitelist.py": "fb5898176a3b46f7b2bd47d014d5c9d82f0eba1e008b157b9e0b499fc6cd6c60",
     "reflect-local/hook.py": "4d32a1c412dcea2fcecd328cf89753d8fed43025118dd377678370296424ecf3"
   },
