@@ -33,6 +33,7 @@
 
 # ---- tools (flat self-contained slots; dist/ and node_modules/ stay ignored) ----
 !/tools/qbank-search/LICENSE
+!/tools/qbank-search/README.md
 !/tools/qbank-search/bin/qbank-search.ts
 !/tools/qbank-search/package.json
 !/tools/qbank-search/pnpm-lock.yaml

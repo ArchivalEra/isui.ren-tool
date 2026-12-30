@@ -10,6 +10,21 @@
   "engines": {
     "node": ">=22.6"
   },
+  "homepage": "https://isui.ren/tool/qbank-search/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "keywords": [
+    "qbank",
+    "question-bank",
+    "jsonl",
+    "search",
+    "cli",
+    "katex",
+    "anki",
+    "offline",
+    "quiz"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
@@ -55,6 +70,7 @@
     "dist-node",
     "dist",
     "web",
+    "README.md",
     "LICENSE"
   ],
   "scripts": {
