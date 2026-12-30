@@ -98,6 +98,7 @@ const state = {
   query: "",
   shownLimit: PAGE_SIZE,
   currentMatches: [],
+  answerSheetOpen: false,
   display: loadDisplayPrefs(),
 };
 
@@ -121,6 +122,7 @@ const els = {
   liveRegion: requireEl("live-region"),
   results: requireEl("results"),
   loadMoreBtn: requireEl("load-more-btn"),
+  answerSheet: document.getElementById("answer-sheet"),
   importBtn: document.getElementById("import-btn"),
   builtinBankSelect: document.getElementById("builtin-bank-select"),
   downloadBankBtn: document.getElementById("download-bank-btn"),
@@ -140,6 +142,8 @@ const els = {
 
 let toastTimer = 0;
 let liveTimer = 0;
+let jumpHighlightTimer = 0;
+let jumpedCardEl = null;
 let chipSignature = "";
 const chipButtons = new Map();
 let dragDepth = 0;
@@ -991,8 +995,251 @@ function renderDisplayChips() {
       applyDisplayToggleToRenderedCards(meta.key, next);
     });
     frag.appendChild(btn);
+    if (meta.key === "answer") {
+      const sheetBtn = document.createElement("button");
+      sheetBtn.type = "button";
+      sheetBtn.id = "answer-sheet-btn";
+      sheetBtn.className = "chip chip-action";
+      sheetBtn.textContent = "汇总答案";
+      sheetBtn.setAttribute("data-action", "answer-sheet");
+      sheetBtn.setAttribute("aria-pressed", String(state.answerSheetOpen));
+      sheetBtn.setAttribute("aria-controls", "answer-sheet");
+      sheetBtn.addEventListener("click", () => {
+        toggleAnswerSheet();
+      });
+      frag.appendChild(sheetBtn);
+    }
   }
   els.displayChips.replaceChildren(frag);
+}
+
+function cardDomId(id) {
+  return `qcard-${id}`;
+}
+
+function syncAnswerSheetButton() {
+  const btn = document.getElementById("answer-sheet-btn");
+  if (btn) btn.setAttribute("aria-pressed", String(state.answerSheetOpen));
+}
+
+function jumpToQuestionCard(itemId, matchIndex) {
+  if (typeof matchIndex === "number" && matchIndex >= state.shownLimit) {
+    state.shownLimit = Math.ceil((matchIndex + 1) / PAGE_SIZE) * PAGE_SIZE;
+    runSearch();
+  }
+  const target = document.getElementById(cardDomId(itemId));
+  if (!target) return;
+  if (jumpedCardEl && jumpedCardEl !== target) {
+    jumpedCardEl.classList.remove("card-jump-highlight");
+  }
+  target.setAttribute("tabindex", "-1");
+  target.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  target.focus?.({ preventScroll: true });
+  target.classList.add("card-jump-highlight");
+  jumpedCardEl = target;
+  clearTimeout(jumpHighlightTimer);
+  jumpHighlightTimer = window.setTimeout(() => {
+    target.classList.remove("card-jump-highlight");
+    if (jumpedCardEl === target) jumpedCardEl = null;
+  }, 1600);
+}
+
+function formatObjectiveSheetKey(item) {
+  if (item.type === "boolean") {
+    return formatAnswerText(item.choices, item.answer, item.type);
+  }
+  return Array.isArray(item.answer) ? item.answer.map(choiceKey).join("") : "";
+}
+
+function formatAltSummary(item) {
+  if (!Array.isArray(item.altAnswers) || item.altAnswers.length === 0) return "";
+  if (isSubjectiveType(item.type)) return item.altAnswers.join(" | ");
+  return item.altAnswers
+    .map((indices) =>
+      item.type === "boolean"
+        ? formatAnswerText(item.choices, indices, item.type)
+        : indices.map(choiceKey).join(""),
+    )
+    .filter(Boolean)
+    .join(" / ");
+}
+
+function renderAnswerSheet() {
+  if (!els.answerSheet) return;
+  if (!state.answerSheetOpen || state.items.length === 0) {
+    els.answerSheet.hidden = true;
+    els.answerSheet.replaceChildren();
+    return;
+  }
+
+  const objective = [];
+  const subjective = [];
+  state.currentMatches.forEach((match, matchIndex) => {
+    if (isSubjectiveType(match.item.type)) subjective.push({ item: match.item, matchIndex });
+    else objective.push({ item: match.item, matchIndex });
+  });
+
+  const frag = document.createDocumentFragment();
+  const header = document.createElement("div");
+  header.className = "answer-sheet-header";
+
+  const headingGroup = document.createElement("div");
+  const title = document.createElement("h2");
+  title.id = "answer-sheet-title";
+  title.className = "answer-sheet-title";
+  title.textContent = "参考答案汇总";
+  headingGroup.appendChild(title);
+
+  const metaParts = [
+    state.bankName,
+    `当前筛选共 ${state.currentMatches.length} 题`,
+    `客观 ${objective.length}`,
+    `主观 ${subjective.length}`,
+  ];
+  if (state.activeType !== "ALL") metaParts.push(`题型：${TYPE_LABELS[state.activeType]}`);
+  const trimmedQ = state.query.trim();
+  if (trimmedQ) metaParts.push(`关键词：「${trimmedQ}」`);
+  const meta = document.createElement("p");
+  meta.className = "answer-sheet-meta";
+  meta.textContent = metaParts.join(" · ");
+  headingGroup.appendChild(meta);
+  header.appendChild(headingGroup);
+
+  const actions = document.createElement("div");
+  actions.className = "answer-sheet-actions";
+  const printBtn = document.createElement("button");
+  printBtn.type = "button";
+  printBtn.className = "btn btn-sm";
+  printBtn.textContent = "打印答案页";
+  printBtn.addEventListener("click", () => {
+    window.print?.();
+  });
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "btn btn-sm";
+  closeBtn.textContent = "收起";
+  closeBtn.addEventListener("click", () => {
+    toggleAnswerSheet(false);
+  });
+  actions.appendChild(printBtn);
+  actions.appendChild(closeBtn);
+  header.appendChild(actions);
+  frag.appendChild(header);
+
+  if (state.currentMatches.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "answer-sheet-empty";
+    empty.textContent = "当前筛选结果暂无可汇总的题目。";
+    frag.appendChild(empty);
+  }
+
+  if (objective.length > 0) {
+    const sec = document.createElement("div");
+    sec.className = "answer-sheet-section";
+    const secTitle = document.createElement("h3");
+    secTitle.className = "answer-sheet-section-title";
+    secTitle.textContent = `客观题（${objective.length}）`;
+    sec.appendChild(secTitle);
+
+    const grid = document.createElement("div");
+    grid.className = "answer-sheet-obj-grid";
+    grid.setAttribute("role", "list");
+    for (const { item, matchIndex } of objective) {
+      const link = document.createElement("a");
+      link.className = "answer-sheet-obj-item";
+      link.setAttribute("role", "listitem");
+      link.setAttribute("href", `#${cardDomId(item.id)}`);
+      const altText = formatAltSummary(item);
+      if (altText) link.setAttribute("title", `另见答案：${altText}`);
+      const qid = document.createElement("span");
+      qid.className = "answer-sheet-qid";
+      qid.textContent = item.id;
+      const val = document.createElement("span");
+      val.className = "answer-sheet-obj-val";
+      val.textContent = formatObjectiveSheetKey(item);
+      if (altText) {
+        const altDot = document.createElement("span");
+        altDot.className = "answer-sheet-alt-dot";
+        altDot.textContent = "*";
+        val.appendChild(altDot);
+      }
+      link.appendChild(qid);
+      link.appendChild(val);
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        jumpToQuestionCard(item.id, matchIndex);
+      });
+      grid.appendChild(link);
+    }
+    sec.appendChild(grid);
+    frag.appendChild(sec);
+  }
+
+  if (subjective.length > 0) {
+    const sec = document.createElement("div");
+    sec.className = "answer-sheet-section";
+    const secTitle = document.createElement("h3");
+    secTitle.className = "answer-sheet-section-title";
+    secTitle.textContent = `主观题（${subjective.length}）`;
+    sec.appendChild(secTitle);
+
+    const list = document.createElement("div");
+    list.className = "answer-sheet-subj-list";
+    list.setAttribute("role", "list");
+    for (const { item, matchIndex } of subjective) {
+      const row = document.createElement("div");
+      row.className = "answer-sheet-subj-row";
+      row.setAttribute("role", "listitem");
+
+      const head = document.createElement("div");
+      head.className = "answer-sheet-subj-head";
+      const link = document.createElement("a");
+      link.className = "answer-sheet-qid answer-sheet-subj-link";
+      link.setAttribute("href", `#${cardDomId(item.id)}`);
+      link.textContent = item.id;
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        jumpToQuestionCard(item.id, matchIndex);
+      });
+      head.appendChild(link);
+      head.appendChild(makeBadge(TYPE_LABELS[item.type], "badge-accent"));
+      row.appendChild(head);
+
+      const body = document.createElement("div");
+      body.className = "answer-sheet-subj-body";
+      appendRichBlock(body, item.answerText, null);
+      const altText = formatAltSummary(item);
+      if (altText) {
+        const altLine = document.createElement("div");
+        altLine.className = "answer-sheet-subj-alt";
+        const altLabel = document.createElement("span");
+        altLabel.className = "answer-label";
+        altLabel.textContent = "另见：";
+        altLine.appendChild(altLabel);
+        const altSpan = document.createElement("span");
+        appendInline(altSpan, altText, null);
+        altLine.appendChild(altSpan);
+        body.appendChild(altLine);
+      }
+      row.appendChild(body);
+      list.appendChild(row);
+    }
+    sec.appendChild(list);
+    frag.appendChild(sec);
+  }
+
+  els.answerSheet.hidden = false;
+  els.answerSheet.replaceChildren(frag);
+}
+
+function toggleAnswerSheet(forceState) {
+  const next = typeof forceState === "boolean" ? forceState : !state.answerSheetOpen;
+  state.answerSheetOpen = next;
+  syncAnswerSheetButton();
+  renderAnswerSheet();
+  if (next && els.answerSheet && !els.answerSheet.hidden) {
+    els.answerSheet.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
 }
 
 function makeDisclosurePanel(panelKey, summaryLabel, defaultOpen, isHit, buildBodyFn) {
@@ -1112,6 +1359,7 @@ function buildAnswerDisclosure(item, parsedQuery, card) {
 function buildCard(match, parsedQuery, index) {
   const { item } = match;
   const card = document.createElement("article");
+  card.id = cardDomId(item.id);
   const baseClass = index >= DEFER_AFTER_INDEX ? "card card-deferred" : "card";
   card.className = state.display.answer ? `${baseClass} answer-revealed` : baseClass;
   card.appendChild(buildCardMeta(match, parsedQuery));
@@ -1204,6 +1452,7 @@ function computeMatches(
   if (rs.counts.question > 0) parts.push(`题干 ${rs.counts.question}`);
   if (rs.counts.answerOrChoice > 0) parts.push(`答案/选项 ${rs.counts.answerOrChoice}`);
   if (rs.counts.category > 0) parts.push(`仅类别 ${rs.counts.category}`);
+  if (rs.counts.extra > 0) parts.push(`扩展字段 ${rs.counts.extra}`);
   const shownNote = rs.total > state.shownLimit ? `，显示前 ${state.shownLimit} 题` : "";
   const breakdown = parts.length > 0 ? `（${parts.join(" · ")}）` : "";
   return { matches: rs.results, summaryText: `命中 ${rs.total} 题${shownNote}${breakdown}` };
@@ -1228,6 +1477,7 @@ function runSearch() {
         : "当前题库暂无题目。");
     els.results.replaceChildren(empty);
     els.loadMoreBtn.hidden = true;
+    renderAnswerSheet();
     return;
   }
 
@@ -1243,6 +1493,7 @@ function runSearch() {
   } else {
     els.loadMoreBtn.hidden = true;
   }
+  renderAnswerSheet();
 }
 
 function resetFilters() {
@@ -1280,6 +1531,7 @@ function applyLoadedBank(opts) {
   state.activeRawText = opts.rawText ?? "";
   state.activeDownloadName = opts.downloadName ?? "";
   state.items = opts.items;
+  state.answerSheetOpen = false;
   resetFilters();
   resetDisplayPrefs();
   renderHeader();

@@ -7,12 +7,14 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import {
+  formatResults,
   isSubjectiveType,
   normalizeText,
   normalizeWithMap,
   parseBankJsonl,
   searchBank,
   stripImageUrls,
+  validateJsonlRecord,
 } from "../src/index.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -139,6 +141,10 @@ test("searchBank supports exact ID lookup (rank 0, strength 100), rich fields, a
   const byExplanation = searchBank(items, "欧姆定律");
   assert.equal(byExplanation.total, 1);
   assert.equal(byExplanation.results[0].item.id, "demo-0005");
+  assert.deepEqual(byExplanation.results[0].hitFields, ["解析"]);
+  assert.deepEqual(byExplanation.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+  assert.match(formatResults(byExplanation, { color: false }), /扩展字段 1/);
+  assert.match(formatResults(byExplanation, { color: false }), /命中于解析/);
 
   const onlyCalc = searchBank(items, "回路", { types: ["calc"] });
   assert.equal(onlyCalc.total, 1);
@@ -395,4 +401,357 @@ test("subscription.jsonl reuses standard qbank-search JSONL schema (zero custom 
   // CLI itself can query subscription.jsonl directly with zero extra code.
   const cliOut = runCli(["--bank", subPath, "--ids", "电路", "备考"]);
   assert.equal(cliOut.trim().split("\n")[0], "circuit-theory");
+});
+
+test("validateJsonlRecord can be imported directly with optional lineno (defaults to 1)", async () => {
+  const validObj = {
+    id: "ext-0001",
+    type: "single",
+    question: "1+1=?",
+    choices: ["1", "2"],
+    answer: [1],
+    category: "示例",
+  };
+  const checked = validateJsonlRecord(validObj);
+  assert.equal(checked.id, "ext-0001");
+  assert.deepEqual(checked.answer, [1]);
+  assert.throws(() => validateJsonlRecord({ ...validObj, extra: true }), /第 1 行无效/);
+  assert.throws(() => validateJsonlRecord({ ...validObj, answer: [9] }, 7), /第 7 行无效/);
+
+  const nodeParserMod = await import("../dist-node/parser.js");
+  const nodeIndexMod = await import("../dist-node/index.js");
+  assert.equal(typeof nodeParserMod.validateJsonlRecord, "function");
+  assert.equal(typeof nodeIndexMod.validateJsonlRecord, "function");
+  assert.equal(nodeParserMod.validateJsonlRecord(validObj).id, "ext-0001");
+  assert.equal(nodeIndexMod.validateJsonlRecord(validObj).id, "ext-0001");
+  assert.throws(() => nodeParserMod.validateJsonlRecord({ id: "bad!" }), /第 1 行无效/);
+});
+
+test("searchBank still searches rich fields (explanation, review, tags, hints, source) when all items share one category", () => {
+  const uniformBank = [
+    JSON.stringify({
+      id: "uni-0001",
+      type: "single",
+      question: "题干甲",
+      choices: ["A1", "B1"],
+      answer: [0],
+      category: "电路原理",
+      tags: ["基尔霍夫"],
+      hints: ["先列节点方程"],
+      explanation: "利用欧姆定律直接求解",
+      review: "注意参考方向",
+      source: "ch01/q1",
+    }),
+    JSON.stringify({
+      id: "uni-0002",
+      type: "calc",
+      question: "题干乙",
+      choices: [],
+      answer: "$2\\,\\text{A}$",
+      category: "电路原理",
+      tags: ["戴维南"],
+      explanation: "求开路电压与等效电阻",
+    }),
+  ].join("\n");
+
+  const { items } = parseBankJsonl(uniformBank);
+  assert.equal(searchBank(items, "电路原理").total, 0);
+  assert.equal(searchBank(items, "电路原理").categoryIgnored, true);
+  assert.equal(searchBank(items, "电路原理", { searchCategory: true }).total, 2);
+
+  const byExp = searchBank(items, "欧姆定律");
+  assert.deepEqual(byExp.results.map((r) => r.item.id), ["uni-0001"]);
+  assert.equal(byExp.categoryIgnored, true);
+  assert.deepEqual(byExp.results[0].hitFields, ["解析"]);
+  assert.deepEqual(byExp.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+
+  const byRev = searchBank(items, "参考方向");
+  assert.deepEqual(byRev.results.map((r) => r.item.id), ["uni-0001"]);
+  assert.deepEqual(byRev.results[0].hitFields, ["复盘"]);
+  assert.deepEqual(byRev.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+
+  const byTag = searchBank(items, "基尔霍夫");
+  assert.deepEqual(byTag.results.map((r) => r.item.id), ["uni-0001"]);
+  assert.deepEqual(byTag.results[0].hitFields, ["标签"]);
+  assert.deepEqual(byTag.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+
+  const byHint = searchBank(items, "节点方程");
+  assert.deepEqual(byHint.results.map((r) => r.item.id), ["uni-0001"]);
+  assert.deepEqual(byHint.results[0].hitFields, ["提示"]);
+  assert.deepEqual(byHint.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+
+  const bySource = searchBank(items, "ch01/q1");
+  assert.deepEqual(bySource.results.map((r) => r.item.id), ["uni-0001"]);
+  assert.deepEqual(bySource.results[0].hitFields, ["来源"]);
+  assert.deepEqual(bySource.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+
+  // Multi-segment hit inside one explanation classifies as field-segments (not cross-field).
+  const byMultiExp = searchBank(items, "欧姆 求解");
+  assert.equal(byMultiExp.results[0]?.matchKind, "field-segments");
+  assert.deepEqual(byMultiExp.results[0]?.hitFields, ["解析"]);
+
+  // Legacy PreparedQuestion objects without precomputed _allNoCategory / _tags also keep rich fields searchable and tallied.
+  const legacyItems = items.map(
+    ({ _allNoCategory: _drop, _hints: _h, _explanation: _e, _review: _r, _source: _s, _tags: _t, ...rest }) => rest,
+  );
+  const legacyHit = searchBank(legacyItems, "戴维南");
+  assert.deepEqual(legacyHit.results.map((r) => r.item.id), ["uni-0002"]);
+  assert.deepEqual(legacyHit.results[0].hitFields, ["标签"]);
+  assert.deepEqual(legacyHit.counts, { question: 0, answerOrChoice: 0, category: 0, extra: 1 });
+});
+
+test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jump-back, and print CSS", async () => {
+  const distDir = path.join(ROOT, "dist");
+  const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(distDir, "tool.css"), "utf8");
+  assert.match(html, /id="answer-sheet"/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-obj-grid/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-subj-row/);
+  assert.match(css, /@media print/);
+  assert.match(css, /break-before:\s*page/);
+
+  type MockEl = {
+    id: string;
+    tag: string;
+    className: string;
+    hidden: boolean;
+    value: string;
+    textContent: string;
+    open: boolean;
+    disabled: boolean;
+    attrs: Record<string, string>;
+    listeners: Record<string, Array<(e?: unknown) => void>>;
+    children: MockEl[];
+    dataset: Record<string, string>;
+    scrolled: number;
+    focused: number;
+    classList: {
+      add: (c: string) => void;
+      remove: (c: string) => void;
+      toggle: (c: string, force?: boolean) => void;
+      contains: (c: string) => boolean;
+    };
+    addEventListener: (type: string, fn: (e?: unknown) => void) => void;
+    setAttribute: (k: string, v: string) => void;
+    getAttribute: (k: string) => string | undefined;
+    appendChild: (child: MockEl) => MockEl;
+    replaceChildren: (...nodes: MockEl[]) => void;
+    scrollIntoView: () => void;
+    focus: () => void;
+    select: () => void;
+    closest: () => MockEl;
+  };
+
+  const byId = new Map<string, MockEl>();
+  const classes = new WeakMap<MockEl, Set<string>>();
+  const makeEl = (tag: string, id = ""): MockEl => {
+    const classSet = new Set<string>();
+    const el: MockEl = {
+      id,
+      tag,
+      className: "",
+      hidden: id === "answer-sheet" || id === "site-search-hint" || id === "catalog-btn",
+      value: "",
+      textContent: "",
+      open: false,
+      disabled: false,
+      attrs: {},
+      listeners: {},
+      children: [],
+      dataset: id === "root" ? { bankMode: "builtin" } : {},
+      scrolled: 0,
+      focused: 0,
+      classList: {
+        add(c) {
+          classSet.add(c);
+        },
+        remove(c) {
+          classSet.delete(c);
+        },
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classSet.has(c)) classSet.delete(c);
+            else classSet.add(c);
+          } else if (force) classSet.add(c);
+          else classSet.delete(c);
+        },
+        contains(c) {
+          return classSet.has(c);
+        },
+      },
+      addEventListener(type, fn) {
+        (this.listeners[type] ??= []).push(fn);
+      },
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      getAttribute(k) {
+        return this.attrs[k];
+      },
+      appendChild(child) {
+        this.children.push(child);
+        if (child.id) byId.set(child.id, child);
+        return child;
+      },
+      replaceChildren(...nodes) {
+        this.children = [];
+        for (const n of nodes) {
+          if (n.tag === "frag") {
+            for (const c of n.children) this.appendChild(c);
+          } else {
+            this.appendChild(n);
+          }
+        }
+      },
+      scrollIntoView() {
+        this.scrolled += 1;
+      },
+      focus() {
+        this.focused += 1;
+      },
+      select() {},
+      closest() {
+        return makeEl("div", `${id}-wrap`);
+      },
+    };
+    classes.set(el, classSet);
+    if (id) byId.set(id, el);
+    return el;
+  };
+
+  const findDeep = (node: MockEl, pred: (n: MockEl) => boolean): MockEl[] => {
+    const out: MockEl[] = [];
+    if (pred(node)) out.push(node);
+    for (const c of node.children) out.push(...findDeep(c, pred));
+    return out;
+  };
+
+  const bankLines: string[] = [...SAMPLE_LINES];
+  for (let i = 6; i <= 55; i += 1) {
+    bankLines.push(
+      JSON.stringify({
+        id: `demo-${String(i).padStart(4, "0")}`,
+        type: "single",
+        question: `批量题目 ${i}`,
+        choices: ["A", "B"],
+        answer: [i % 2],
+        category: "批量",
+      }),
+    );
+  }
+  const bankData = makeEl("script", "bank-data");
+  bankData.textContent = bankLines.join("\n");
+
+  const getEl = (id: string) => {
+    if (id === "search-panel" || id === "search-toggle" || id === "palette-popover" || id === "builtin-banks") {
+      return null;
+    }
+    if (!byId.has(id)) makeEl("div", id);
+    return byId.get(id)!;
+  };
+
+  const katexCalls: string[] = [];
+  const rootEl = makeEl("div", "root");
+  const sandbox = {
+    URL,
+    URLSearchParams,
+    console,
+    setTimeout,
+    clearTimeout,
+    HTMLElement: class HTMLElement {},
+    katex: {
+      render(tex: string, container: MockEl) {
+        katexCalls.push(tex);
+        container.textContent = `KATEX(${tex})`;
+      },
+    },
+    document: {
+      title: "qbank-search answer sheet test",
+      activeElement: null,
+      body: makeEl("body", "body"),
+      querySelector(sel: string) {
+        return sel === ".shirone-tool-qsearch" ? rootEl : null;
+      },
+      getElementById: (id: string) => {
+        if (byId.has(id)) return byId.get(id)!;
+        const resultsEl = byId.get("results");
+        if (resultsEl) {
+          const cardHit = findDeep(resultsEl, (n) => n.id === id)[0];
+          if (cardHit) return cardHit;
+        }
+        return getEl(id);
+      },
+      createElement(tag: string) {
+        return makeEl(tag);
+      },
+      createDocumentFragment() {
+        return makeEl("frag");
+      },
+      createTextNode(text: string) {
+        const t = makeEl("#text");
+        t.textContent = text;
+        return t;
+      },
+      addEventListener() {},
+    },
+    window: {
+      location: { href: "https://isui.ren/tool/qbank-search/", search: "" },
+      history: { replaceState() {} },
+      addEventListener() {},
+      setTimeout,
+      print() {},
+    },
+  };
+
+  const toolJs = fs.readFileSync(path.join(distDir, "tool.js"), "utf8");
+  vm.runInNewContext(toolJs, sandbox);
+
+  const displayChips = byId.get("display-chips")!;
+  const chipLabels = displayChips.children.map((c) => c.textContent);
+  const answerIdx = chipLabels.indexOf("答案");
+  assert.ok(answerIdx >= 0);
+  assert.equal(chipLabels[answerIdx + 1], "汇总答案");
+
+  const sheetBtn = displayChips.children[answerIdx + 1];
+  assert.equal(sheetBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(byId.get("answer-sheet")!.hidden, true);
+
+  // Open answer sheet: collects all 55 items dynamically in memory.
+  katexCalls.length = 0;
+  sheetBtn.listeners.click[0]();
+  const sheet = byId.get("answer-sheet")!;
+  assert.equal(sheetBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(sheet.hidden, false);
+  assert.equal(sheet.scrolled, 1);
+
+  const objItems = findDeep(sheet, (n) => n.className === "answer-sheet-obj-item");
+  const subjRows = findDeep(sheet, (n) => n.className === "answer-sheet-subj-row");
+  assert.equal(objItems.length, 53);
+  assert.equal(subjRows.length, 2);
+  assert.ok(katexCalls.includes("-2"));
+  assert.ok(katexCalls.includes("2\\,\\text{A}"));
+
+  // Clicking an objective item past PAGE_SIZE=50 expands results and focuses that card.
+  const lateLink = objItems.find((n) => n.getAttribute("href") === "#qcard-demo-0055")!;
+  assert.ok(lateLink);
+  lateLink.listeners.click[0]({ preventDefault() {} });
+  const targetCard = findDeep(byId.get("results")!, (n) => n.id === "qcard-demo-0055")[0];
+  assert.ok(targetCard);
+  assert.equal(targetCard.focused, 1);
+  assert.equal(targetCard.scrolled, 1);
+  assert.equal(targetCard.classList.contains("card-jump-highlight"), true);
+
+  // Filtering dynamically updates the open answer sheet.
+  const queryEl = byId.get("query")!;
+  queryEl.value = "欧姆定律";
+  queryEl.listeners.input[0]();
+  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-obj-item").length, 0);
+  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-subj-row").length, 1);
+
+  // Closing clears and hides the answer sheet.
+  sheetBtn.listeners.click[0]();
+  assert.equal(sheetBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(sheet.hidden, true);
+  assert.equal(sheet.children.length, 0);
 });

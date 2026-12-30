@@ -190,8 +190,9 @@ function validateOptionalFields(
 
 /**
  * Validate a single parsed JSON value against the canonical JSONL record contract.
+ * `lineno` defaults to `1` so external builders validating standalone records can call `validateJsonlRecord(obj)`.
  */
-export function validateJsonlRecord(raw: unknown, lineno: number): JsonlQuestionRecord {
+export function validateJsonlRecord(raw: unknown, lineno = 1): JsonlQuestionRecord {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     fail(lineno, "每行必须是一个 JSON 对象");
   }
@@ -283,6 +284,7 @@ export function prepareItem(
   const _review = record.review ? normalizeText(stripImageUrls(record.review)) : "";
   const _source = record.source ? normalizeText(record.source) : "";
   const _tags = Array.isArray(record.tags) ? normalizeText(record.tags.join(" ")) : "";
+  const richFields = [..._choices, _hints, _explanation, _review, _source, _tags];
   const item: PreparedQuestion = {
     ...record,
     answerText,
@@ -291,18 +293,13 @@ export function prepareItem(
     _answer,
     _category,
     _choices,
-    _all: [
-      _id,
-      _question,
-      _answer,
-      _category,
-      ..._choices,
-      _hints,
-      _explanation,
-      _review,
-      _source,
-      _tags,
-    ].join(FIELD_JOIN),
+    _hints,
+    _explanation,
+    _review,
+    _source,
+    _tags,
+    _all: [_id, _question, _answer, _category, ...richFields].join(FIELD_JOIN),
+    _allNoCategory: [_id, _question, _answer, ...richFields].join(FIELD_JOIN),
   };
   if (meta?.lineno !== undefined) item.lineno = meta.lineno;
   if (meta?.raw !== undefined) item.raw = meta.raw;

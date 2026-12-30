@@ -4,7 +4,7 @@
  */
 
 import { normalizeText, parseQuery } from "./normalize.ts";
-import { ID_RE, VALID_TYPES, prepareItem } from "./parser.ts";
+import { ID_RE, VALID_TYPES, prepareItem, stripImageUrls } from "./parser.ts";
 import type {
   HitCounts,
   HitFieldLabel,
@@ -27,6 +27,11 @@ interface CandidateFields {
   answer: string;
   choices: string[];
   category: string;
+  hints: string;
+  explanation: string;
+  review: string;
+  source: string;
+  tags: string;
   hay: string;
 }
 
@@ -73,6 +78,11 @@ function candidateFieldsForMode(
       answer: "",
       choices: [],
       category: "",
+      hints: "",
+      explanation: "",
+      review: "",
+      source: "",
+      tags: "",
       hay: item._question,
     };
   }
@@ -83,20 +93,62 @@ function candidateFieldsForMode(
       answer: item._answer,
       choices: [],
       category: "",
+      hints: "",
+      explanation: "",
+      review: "",
+      source: "",
+      tags: "",
       hay: item._answer,
     };
   }
   const id = typeof item._id === "string" ? item._id : normalizeText(item.id);
   const category = allowCategory ? item._category : "";
+  const hints =
+    typeof item._hints === "string"
+      ? item._hints
+      : Array.isArray(item.hints)
+        ? normalizeText(stripImageUrls(item.hints.join(" ")))
+        : "";
+  const explanation =
+    typeof item._explanation === "string"
+      ? item._explanation
+      : item.explanation
+        ? normalizeText(stripImageUrls(item.explanation))
+        : "";
+  const review =
+    typeof item._review === "string"
+      ? item._review
+      : item.review
+        ? normalizeText(stripImageUrls(item.review))
+        : "";
+  const source =
+    typeof item._source === "string"
+      ? item._source
+      : item.source
+        ? normalizeText(item.source)
+        : "";
+  const tags =
+    typeof item._tags === "string"
+      ? item._tags
+      : Array.isArray(item.tags)
+        ? normalizeText(item.tags.join(" "))
+        : "";
   const hay = allowCategory
     ? item._all
-    : [id, item._question, item._answer, ...item._choices].join("\x00");
+    : typeof item._allNoCategory === "string"
+      ? item._allNoCategory
+      : [id, item._question, item._answer, ...item._choices, hints, explanation, review, source, tags].join("\x00");
   return {
     id,
     question: item._question,
     answer: item._answer,
     choices: item._choices,
     category,
+    hints,
+    explanation,
+    review,
+    source,
+    tags,
     hay,
   };
 }
@@ -142,6 +194,11 @@ function computeHitFields(fields: CandidateFields, segments: string[]): HitField
   if (fields.answer && segments.some((s) => fields.answer.includes(s))) hit.push("答案");
   if (anyIncludesSome(fields.choices, segments)) hit.push("选项");
   if (fields.category && segments.some((s) => fields.category.includes(s))) hit.push("类别");
+  if (fields.hints && segments.some((s) => fields.hints.includes(s))) hit.push("提示");
+  if (fields.explanation && segments.some((s) => fields.explanation.includes(s))) hit.push("解析");
+  if (fields.review && segments.some((s) => fields.review.includes(s))) hit.push("复盘");
+  if (fields.source && segments.some((s) => fields.source.includes(s))) hit.push("来源");
+  if (fields.tags && segments.some((s) => fields.tags.includes(s))) hit.push("标签");
   return hit;
 }
 
@@ -207,7 +264,18 @@ function computeCoverRatio(
 }
 
 function allSegmentsInOneField(fields: CandidateFields, segments: string[]): boolean {
-  const pool = [fields.id, fields.question, fields.answer, ...fields.choices, fields.category];
+  const pool = [
+    fields.id,
+    fields.question,
+    fields.answer,
+    ...fields.choices,
+    fields.category,
+    fields.hints,
+    fields.explanation,
+    fields.review,
+    fields.source,
+    fields.tags,
+  ];
   return pool.some((f) => Boolean(f) && segments.every((s) => f.includes(s)));
 }
 
@@ -278,12 +346,14 @@ function tallyHits(matches: MatchEvaluation[]): HitCounts {
   let question = 0;
   let answerOrChoice = 0;
   let category = 0;
+  let extra = 0;
   for (const m of matches) {
     if (m.hitFields.includes("题号") || m.hitFields.includes("题干")) question += 1;
     else if (m.hitFields.includes("答案") || m.hitFields.includes("选项")) answerOrChoice += 1;
-    else category += 1;
+    else if (m.hitFields.includes("类别")) category += 1;
+    else extra += 1;
   }
-  return { question, answerOrChoice, category };
+  return { question, answerOrChoice, category, extra };
 }
 
 function compareMatches(a: MatchEvaluation, b: MatchEvaluation): number {
@@ -313,7 +383,7 @@ function validateSearchArgs(
 }
 
 function emptyResult(query: string, mode: SearchMode): SearchResultSet {
-  const counts: HitCounts = { question: 0, answerOrChoice: 0, category: 0 };
+  const counts: HitCounts = { question: 0, answerOrChoice: 0, category: 0, extra: 0 };
   return {
     query,
     mode,

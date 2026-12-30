@@ -9,7 +9,17 @@ export type QuestionType = ObjectiveQuestionType | SubjectiveQuestionType;
 export type SearchMode = "all" | "question" | "answer";
 export type OutputFormat = "full" | "brief" | "ids" | "count" | "raw";
 export type MatchKind = "exact" | "field-segments" | "cross-field" | "partial";
-export type HitFieldLabel = "题号" | "题干" | "答案" | "选项" | "类别";
+export type HitFieldLabel =
+  | "题号"
+  | "题干"
+  | "答案"
+  | "选项"
+  | "类别"
+  | "提示"
+  | "解析"
+  | "复盘"
+  | "来源"
+  | "标签";
 
 export interface ParsedQuery {
   raw: string;
@@ -55,7 +65,13 @@ export interface PreparedQuestion extends JsonlQuestionRecord {
   _answer: string;
   _category: string;
   _choices: string[];
+  _hints?: string;
+  _explanation?: string;
+  _review?: string;
+  _source?: string;
+  _tags?: string;
   _all: string;
+  _allNoCategory?: string;
 }
 
 export interface ParseBankResult {
@@ -86,6 +102,7 @@ export interface HitCounts {
   question: number;
   answerOrChoice: number;
   category: number;
+  extra: number;
 }
 
 export interface SearchResultSet {

@@ -37,6 +37,7 @@ function formatBreakdown(counts: HitCounts, total: number): string {
   if (counts.question > 0) parts.push(`题干 ${counts.question}`);
   if (counts.answerOrChoice > 0) parts.push(`答案/选项 ${counts.answerOrChoice}`);
   if (counts.category > 0) parts.push(`仅类别 ${counts.category}`);
+  if (counts.extra > 0) parts.push(`扩展字段 ${counts.extra}`);
   return parts.length > 0 ? `（${parts.join(" · ")}）` : "";
 }
 
