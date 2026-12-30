@@ -26,6 +26,7 @@ import {
   renderNavHtml,
   rootRelOf,
   sitePathOf,
+  stampBrandIcon,
 } from "./nav-structure.mjs";
 import {
   STATUS_LABELS,
@@ -373,6 +374,7 @@ function stampToolPageChrome(entryPath, tool, navModel) {
     /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
     `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
   );
+  next = stampBrandIcon(next, rootRel);
   const syncTag = `<script src="${rootRel}assets/drawer-sync.js" defer></script>`;
   if (!next.includes("assets/drawer-sync.js")) {
     next = next.replace(/<\/body>/i, `  ${syncTag}\n</body>`);

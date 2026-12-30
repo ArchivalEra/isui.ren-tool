@@ -228,6 +228,29 @@ export function renderNavHtml(nodes, currentSitePath, rootRel = "./") {
   return renderList(nodes || []);
 }
 
+/**
+ * Animated pixel brand icon beside the sidebar title (S26 pattern: 96px source shown at 48px).
+ * `prefers-reduced-motion: reduce` swaps in a single still frame.
+ */
+export function renderBrandIconHtml(rootRel = "./") {
+  const base = `${escHtml(rootRel)}assets/favicon/`;
+  return (
+    `<picture style="display:contents">` +
+    `<source srcset="${base}brand-static.webp" media="(prefers-reduced-motion: reduce)">` +
+    `<img class="site-title-icon" src="${base}brand.webp" alt="" width="48" height="48" aria-hidden="true" style="image-rendering:pixelated">` +
+    `</picture>`
+  );
+}
+
+/** Insert the brand icon into `.sidebar-brand` once (idempotent). */
+export function stampBrandIcon(html, rootRel = "./") {
+  if (html.includes('class="site-title-icon"')) return html;
+  return html.replace(
+    /(<a\b[^>]*\bclass="sidebar-brand"[^>]*>)/i,
+    (m) => `${m}${renderBrandIconHtml(rootRel)}`,
+  );
+}
+
 /** Render S26-compatible top-bar breadcrumbs with `data-path` & `aria-current="page"`. */
 export function renderBreadcrumbsHtml(breadcrumbs) {
   const list = Array.isArray(breadcrumbs) ? breadcrumbs : [];
@@ -303,12 +326,12 @@ function upgradeChromeIcons(rootRel) {
   if (brand && !brand.querySelector(".site-title-icon")) {
     var img = document.createElement("img");
     img.className = "site-title-icon";
-    img.src = rootRel + "favicon.svg";
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    img.src = rootRel + "assets/favicon/" + (still ? "brand-static.webp" : "brand.webp");
     img.alt = "";
-    img.width = 24;
-    img.height = 24;
-    img.style.width = "24px";
-    img.style.height = "24px";
+    img.width = 48;
+    img.height = 48;
+    img.style.imageRendering = "pixelated";
     img.setAttribute("aria-hidden", "true");
     brand.insertBefore(img, brand.firstChild);
   }

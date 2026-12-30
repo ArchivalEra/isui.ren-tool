@@ -16,6 +16,7 @@ import {
   renderNavHtml,
   rootRelOf,
   sitePathOf,
+  stampBrandIcon,
 } from "./nav-structure.mjs";
 
 export { CATEGORY_LABELS, SITE_URL, escapeHtml };
@@ -99,7 +100,7 @@ function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml }) {
     /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
     `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
   );
-  return out;
+  return stampBrandIcon(out, rootRel);
 }
 
 function buildFilterScript() {

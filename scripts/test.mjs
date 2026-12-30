@@ -232,6 +232,11 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.match(html, /data-path="qbank-search\/"/);
     assert.match(html, /aria-label="当前路径"/);
     assert.match(html, /src="\.\/assets\/drawer-sync\.js"/);
+    assert.match(html, /class="sidebar-brand"><picture[^>]*><source srcset="\.\/assets\/favicon\/brand-static\.webp" media="\(prefers-reduced-motion: reduce\)">/);
+    assert.match(html, /<img class="site-title-icon" src="\.\/assets\/favicon\/brand\.webp" alt="" width="48" height="48"/);
+    assert.equal(html.split('class="site-title-icon"').length - 1, 1);
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "favicon", "brand.webp")));
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "favicon", "brand-static.webp")));
     assert.match(html, new RegExp(`href="${SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     assert.equal(html.includes('<div class="site-footer">'), false);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
@@ -250,6 +255,8 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.match(toolHtml, /aria-label="当前路径"/);
     assert.match(toolHtml, /<a href="\.\.\/" data-path="">工具目录<\/a>/);
     assert.match(toolHtml, /src="\.\.\/assets\/drawer-sync\.js"/);
+    assert.match(toolHtml, /<img class="site-title-icon" src="\.\.\/assets\/favicon\/brand\.webp"/);
+    assert.equal(toolHtml.split('class="site-title-icon"').length - 1, 1);
     assert.match(toolHtml, /<link rel="canonical" href="https:\/\/isui\.ren\/tool\/qbank-search\/">/);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(toolHtml), false);
 

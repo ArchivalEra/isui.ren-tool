@@ -20,6 +20,8 @@
 !/.github/workflows/release-qbank-search.yml
 
 # ---- shared site assets ----
+!/src/assets/favicon/brand-static.webp
+!/src/assets/favicon/brand.webp
 !/src/favicon.svg
 !/src/hub.css
 
