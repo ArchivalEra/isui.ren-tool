@@ -7,28 +7,15 @@
  * Strictly uses DOM APIs only — zero HTML string sinks, zero inline style writes.
  */
 
-             
-                  
-              
-                   
-               
-             
-                         
-
-                    
-                   
-                   
-                     
-                            
-                                   
-                   
-                
-                     
-                                    
- 
-
-const rootEl = document.querySelector             (".shirone-tool-qsearch");
+const rootEl = document.querySelector(".shirone-tool-qsearch");
 const IS_CUSTOM_MODE = rootEl?.dataset.bankMode === "custom";
+const srcParamAttr = rootEl?.dataset.srcParam;
+const urlFormAttr = rootEl?.dataset.urlForm;
+const catalogAttr = rootEl?.dataset.catalog;
+const siteSearchHintAttr = rootEl?.dataset.siteSearchHint;
+const ALLOW_SRC_PARAM = srcParamAttr === "on" || (IS_CUSTOM_MODE && srcParamAttr !== "off");
+const ALLOW_URL_FORM = urlFormAttr === "on" || (IS_CUSTOM_MODE && urlFormAttr !== "off");
+const ALLOW_CATALOG = catalogAttr === "on" || (IS_CUSTOM_MODE && catalogAttr !== "off");
 const DEFAULT_BANK_NAME = IS_CUSTOM_MODE ? "自定义题库" : "劳动教育题库";
 const DEFAULT_BANK_NOTE = IS_CUSTOM_MODE ? "纯本地解析，不上传" : "JSONL 单一真源（离线内置）";
 const INITIAL_TITLE = document.title;
@@ -114,50 +101,50 @@ const state = {
   display: loadDisplayPrefs(),
 };
 
-function requireEl                       (id        )    {
+function requireEl(id) {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing DOM element: #${id}`);
-  return el     ;
+  return el;
 }
 
 const els = {
-  title: requireEl                    ("bank-title"),
-  subtitle: requireEl                      ("bank-subtitle"),
-  form: requireEl                 ("search-form"),
-  query: requireEl                  ("query"),
-  clearBtn: requireEl                   ("clear-btn"),
-  mode: requireEl                   ("mode"),
-  typeChips: requireEl                ("type-chips"),
+  title: requireEl("bank-title"),
+  subtitle: requireEl("bank-subtitle"),
+  form: requireEl("search-form"),
+  query: requireEl("query"),
+  clearBtn: requireEl("clear-btn"),
+  mode: requireEl("mode"),
+  typeChips: requireEl("type-chips"),
   displayChips: document.getElementById("display-chips"),
-  resultsHeading: requireEl                    ("results-heading"),
-  statusBar: requireEl                 ("status-bar"),
-  liveRegion: requireEl                 ("live-region"),
-  results: requireEl                ("results"),
-  loadMoreBtn: requireEl                   ("load-more-btn"),
-  importBtn: document.getElementById("import-btn")                            ,
+  resultsHeading: requireEl("results-heading"),
+  statusBar: requireEl("status-bar"),
+  liveRegion: requireEl("live-region"),
+  results: requireEl("results"),
+  loadMoreBtn: requireEl("load-more-btn"),
+  importBtn: document.getElementById("import-btn"),
   builtinBankSelect: document.getElementById("builtin-bank-select"),
   downloadBankBtn: document.getElementById("download-bank-btn"),
-  exportAnkiBtn: document.getElementById("export-anki-btn")                            ,
-  resetBtn: document.getElementById("reset-btn")                            ,
-  fileInput: document.getElementById("file-input")                           ,
-  dropOverlay: document.getElementById("drop-overlay")                         ,
-  specDetails: document.getElementById("jsonl-spec")                             ,
-  exampleCode: document.getElementById("jsonl-example")                      ,
-  copyExampleBtn: document.getElementById("copy-example-btn")                            ,
-  downloadExampleBtn: document.getElementById("download-example-btn")                            ,
+  exportAnkiBtn: document.getElementById("export-anki-btn"),
+  resetBtn: document.getElementById("reset-btn"),
+  fileInput: document.getElementById("file-input"),
+  dropOverlay: document.getElementById("drop-overlay"),
+  specDetails: document.getElementById("jsonl-spec"),
+  exampleCode: document.getElementById("jsonl-example"),
+  copyExampleBtn: document.getElementById("copy-example-btn"),
+  downloadExampleBtn: document.getElementById("download-example-btn"),
   lightbox: document.getElementById("fig-lightbox"),
   lightboxImg: document.getElementById("fig-lightbox-img"),
   lightboxCaption: document.getElementById("fig-lightbox-caption"),
-  toast: requireEl                ("toast"),
+  toast: requireEl("toast"),
 };
 
 let toastTimer = 0;
 let liveTimer = 0;
 let chipSignature = "";
-const chipButtons = new Map                           ();
+const chipButtons = new Map();
 let dragDepth = 0;
 
-function showToast(msg        , isError = false)       {
+function showToast(msg, isError = false) {
   els.toast.classList.toggle("error", isError);
   if (els.toast.textContent === msg) {
     els.toast.textContent = "";
@@ -172,14 +159,14 @@ function showToast(msg        , isError = false)       {
   toastTimer = window.setTimeout(() => els.toast.classList.remove("show"), isError ? 2600 : 1600);
 }
 
-function announceStatus(msg        )       {
+function announceStatus(msg) {
   clearTimeout(liveTimer);
   liveTimer = window.setTimeout(() => {
     els.liveRegion.textContent = msg;
   }, LIVE_DEBOUNCE_MS);
 }
 
-function copyFallback(text        )          {
+function copyFallback(text) {
   const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const ta = document.createElement("textarea");
   ta.value = text;
@@ -196,7 +183,7 @@ function copyFallback(text        )          {
   }
 }
 
-async function copyText(text        , label        )                {
+async function copyText(text, label) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -214,15 +201,15 @@ async function copyText(text        , label        )                {
 }
 
 function collectMatchRanges(
-  normStr        ,
-  charMap                         ,
-  parsedQuery             ,
-)                          {
+  normStr,
+  charMap,
+  parsedQuery,
+) {
   const needles = normStr.includes(parsedQuery.norm)
     ? [parsedQuery.norm]
     : [...parsedQuery.segments].sort((a, b) => b.length - a.length);
 
-  const ranges                          = [];
+  const ranges = [];
   for (const needle of needles) {
     if (!needle) continue;
     let pos = 0;
@@ -239,9 +226,9 @@ function collectMatchRanges(
   return ranges;
 }
 
-function mergeRanges(ranges                         )                          {
+function mergeRanges(ranges) {
   const sorted = [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const merged                          = [[sorted[0][0], sorted[0][1]]];
+  const merged = [[sorted[0][0], sorted[0][1]]];
   for (let i = 1; i < sorted.length; i += 1) {
     const prev = merged[merged.length - 1];
     const curr = sorted[i];
@@ -754,8 +741,8 @@ function appendRichBlock(parent, text, parsedQuery) {
   parent.appendChild(container);
 }
 
-function countTypes(items                    )                            {
-  const map = new Map                      ();
+function countTypes(items) {
+  const map = new Map();
   for (const it of items) {
     map.set(it.type, (map.get(it.type) || 0) + 1);
   }
@@ -818,15 +805,15 @@ function renderHeader() {
   syncBuiltinSelectDisplay();
 }
 
-function syncChipStates()       {
+function syncChipStates() {
   for (const [value, btn] of chipButtons) {
     btn.setAttribute("aria-pressed", String(state.activeType === value));
   }
 }
 
-function renderTypeChips()       {
+function renderTypeChips() {
   const counts = countTypes(state.items);
-  const entries                                        = [["ALL", `全部 (${state.items.length})`]];
+  const entries = [["ALL", `全部 (${state.items.length})`]];
   for (const [t, n] of counts) entries.push([t, `${TYPE_LABELS[t]} (${n})`]);
   const sig = entries.map(([k, l]) => `${k}\x00${l}`).join("\x01");
 
@@ -856,14 +843,14 @@ function renderTypeChips()       {
   els.typeChips.replaceChildren(frag);
 }
 
-function makeBadge(text        , extraClass = "")                  {
+function makeBadge(text, extraClass = "") {
   const span = document.createElement("span");
   span.className = extraClass ? `badge ${extraClass}` : "badge";
   span.textContent = text;
   return span;
 }
 
-function buildStrengthLabel(match                 )         {
+function buildStrengthLabel(match) {
   if (match.matchKind === "cross-field") return `跨字段 ${match.strength}%`;
   if (match.matchKind === "field-segments") return `片段 ${match.strength}%`;
   return `匹配 ${match.strength}%`;
@@ -874,12 +861,12 @@ function isBankLinkUrl(raw) {
   return /^https?:\/\//i.test(s) && /\.(?:jsonl|jsonl\.txt|txt)(?:[?#]|$)/i.test(s) && isSafeBankUrl(s);
 }
 
-function buildCopyActions(item                  )                 {
+function buildCopyActions(item) {
   const actions = document.createElement("div");
   actions.className = "card-actions";
 
   const bankUrl = typeof item.answer === "string" ? item.answer.trim() : "";
-  if (isBankLinkUrl(bankUrl)) {
+  if ((ALLOW_URL_FORM || ALLOW_SRC_PARAM || ALLOW_CATALOG) && isBankLinkUrl(bankUrl)) {
     const loadBtn = document.createElement("button");
     loadBtn.type = "button";
     loadBtn.className = "btn btn-sm btn-primary";
@@ -922,7 +909,7 @@ function buildCopyActions(item                  )                 {
   return actions;
 }
 
-function buildCardMeta(match                 , parsedQuery             )              {
+function buildCardMeta(match, parsedQuery) {
   const { item } = match;
   const meta = document.createElement("div");
   meta.className = "card-meta";
@@ -1181,9 +1168,9 @@ function buildCard(match, parsedQuery, index) {
 }
 
 function computeMatches(
-  rawQuery        ,
-  parsedQuery             ,
-)                                                                             {
+  rawQuery,
+  parsedQuery,
+) {
   if (rawQuery && !parsedQuery.norm) {
     return {
       matches: [],
@@ -1196,7 +1183,7 @@ function computeMatches(
       state.activeType === "ALL"
         ? state.items
         : state.items.filter((it) => it.type === state.activeType);
-    const matches                    = filtered.map((item) => ({
+    const matches = filtered.map((item) => ({
       item,
       rank: 0,
       strength: 100,
@@ -1213,7 +1200,7 @@ function computeMatches(
 
   const types = state.activeType === "ALL" ? null : [state.activeType];
   const rs = searchBank(state.items, rawQuery, { mode: state.mode, types, limit: 0 });
-  const parts           = [];
+  const parts = [];
   if (rs.counts.question > 0) parts.push(`题干 ${rs.counts.question}`);
   if (rs.counts.answerOrChoice > 0) parts.push(`答案/选项 ${rs.counts.answerOrChoice}`);
   if (rs.counts.category > 0) parts.push(`仅类别 ${rs.counts.category}`);
@@ -1222,7 +1209,7 @@ function computeMatches(
   return { matches: rs.results, summaryText: `命中 ${rs.total} 题${shownNote}${breakdown}` };
 }
 
-function runSearch()       {
+function runSearch() {
   const rawQuery = state.query.trim();
   const parsedQuery = parseQuery(rawQuery);
   const { matches, summaryText, emptyMessage } = computeMatches(rawQuery, parsedQuery);
@@ -1258,7 +1245,7 @@ function runSearch()       {
   }
 }
 
-function resetFilters()       {
+function resetFilters() {
   state.query = "";
   els.query.value = "";
   els.clearBtn.hidden = true;
@@ -1436,7 +1423,7 @@ function loadBankText(rawText, meta) {
 function loadImportedFile(file) {
   if (!file) return;
   if (!/\.(jsonl|txt)$/i.test(file.name)) {
-    showToast("仅支持导入 .jsonl 或 .txt 题库文件", true);
+    showToast("仅支持导入 UTF-8 JSONL 格式的 .jsonl / .txt（如 .jsonl.txt）题库文件", true);
     return;
   }
   if (file.size > MAX_IMPORT_BYTES) {
@@ -1463,12 +1450,12 @@ function loadImportedFile(file) {
   reader.readAsText(file, "utf-8");
 }
 
-function hasDraggedFiles(e           )          {
+function hasDraggedFiles(e) {
   const types = e.dataTransfer?.types;
   return Boolean(types && Array.from(types).includes("Files"));
 }
 
-function isEditableTarget(el                    )          {
+function isEditableTarget(el) {
   if (!(el instanceof HTMLElement)) return false;
   return (
     el.isContentEditable ||
@@ -1479,11 +1466,11 @@ function isEditableTarget(el                    )          {
 }
 
 // Search & bank events (theme & palette are owned by shirone-reader shell)
-els.form.addEventListener("submit", (e             ) => {
+els.form.addEventListener("submit", (e) => {
   e.preventDefault();
   runSearch();
 });
-els.query.addEventListener("keydown", (e               ) => {
+els.query.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
     if (e.isComposing || e.keyCode === 229) return;
@@ -1562,7 +1549,7 @@ if (els.copyExampleBtn && els.exampleCode) {
     void copyText(`${(exampleCode.textContent ?? "").trim()}\n`, "示例 JSONL");
   });
 }
-function escapeAnkiHtml(text        )         {
+function escapeAnkiHtml(text) {
   return String(text ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -1571,15 +1558,15 @@ function escapeAnkiHtml(text        )         {
     .replace(/\r\n|\r|\n/g, "<br>");
 }
 
-function formatAnkiTag(raw        )         {
+function formatAnkiTag(raw) {
   return String(raw ?? "").trim().replace(/\s+/g, "_");
 }
 
-function formatAnkiChoiceAnswer(choices          , indices          )         {
+function formatAnkiChoiceAnswer(choices, indices) {
   return indices.map((idx) => `${choiceKey(idx)}. ${choices[idx] ?? ""}`).map(escapeAnkiHtml).join("<br>");
 }
 
-function buildAnkiTsv(items                    , bankName        )         {
+function buildAnkiTsv(items, bankName) {
   const lines = [
     "#separator:tab",
     "#html:true",
@@ -1656,14 +1643,14 @@ if (els.downloadExampleBtn && els.exampleCode) {
   });
 }
 
-function isShellOverlayOpen()          {
+function isShellOverlayOpen() {
   const searchPanel = document.getElementById("search-panel");
   if (searchPanel && !searchPanel.hidden) return true;
   const palettePopover = document.getElementById("palette-popover");
   return Boolean(palettePopover && palettePopover.classList.contains("open"));
 }
 
-function handleGlobalKeydown(e               )       {
+function handleGlobalKeydown(e) {
   if (e.isComposing || e.keyCode === 229) return;
   const plainSlash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
   if (plainSlash && !isEditableTarget(document.activeElement) && !isShellOverlayOpen()) {
@@ -1686,17 +1673,17 @@ document.addEventListener("keydown", handleGlobalKeydown);
 // Drag & drop import events (custom mode only)
 if (IS_CUSTOM_MODE && els.dropOverlay) {
   const dropOverlay = els.dropOverlay;
-  window.addEventListener("dragenter", (e           ) => {
+  window.addEventListener("dragenter", (e) => {
     if (!hasDraggedFiles(e)) return;
     e.preventDefault();
     dragDepth += 1;
     dropOverlay.classList.add("show");
   });
-  window.addEventListener("dragover", (e           ) => {
+  window.addEventListener("dragover", (e) => {
     if (!hasDraggedFiles(e)) return;
     e.preventDefault();
   });
-  window.addEventListener("dragleave", (e           ) => {
+  window.addEventListener("dragleave", (e) => {
     if (dragDepth === 0) return;
     if (e.relatedTarget === null) {
       dragDepth = 0;
@@ -1709,7 +1696,7 @@ if (IS_CUSTOM_MODE && els.dropOverlay) {
     dragDepth = 0;
     dropOverlay.classList.remove("show");
   });
-  window.addEventListener("drop", (e           ) => {
+  window.addEventListener("drop", (e) => {
     if (!hasDraggedFiles(e)) return;
     e.preventDefault();
     dragDepth = 0;
@@ -1738,10 +1725,12 @@ renderHeader();
 renderTypeChips();
 renderDisplayChips();
 runSearch();
-if (false && window.location?.search) {
+let initialBankHandled = false;
+if (IS_CUSTOM_MODE && BUILTIN_BANKS.length > 0 && window.location?.search) {
   try {
     const initialBank = new URLSearchParams(window.location.search).get("bank");
     if (initialBank && BUILTIN_BANKS.some((b) => b.id === initialBank)) {
+      initialBankHandled = true;
       void selectBuiltinBank(initialBank);
     }
   } catch {
@@ -1749,7 +1738,7 @@ if (false && window.location?.search) {
   }
 }
 
-/* --- Direct URL (?src=) loader: zero subscriptions, pure JSONL/TXT contract --- */
+/* --- Direct URL (?src=) loader: controllable via data-src-param / data-url-form / data-catalog --- */
 function isSafeBankUrl(raw) {
   const value = String(raw ?? "").trim();
   if (!value) return false;
@@ -1773,6 +1762,7 @@ function bankNameFromUrl(rawUrl) {
 }
 
 function syncSrcQueryParam(rawUrl) {
+  if (!ALLOW_SRC_PARAM) return;
   try {
     if (typeof window.history?.replaceState !== "function" || !window.location?.href) return;
     const url = new URL(window.location.href);
@@ -1788,7 +1778,7 @@ async function loadBankFromUrl(rawUrl, customTitle = "") {
   const trimmed = String(rawUrl ?? "").trim();
   if (!trimmed) return;
   if (!isSafeBankUrl(trimmed)) {
-    showToast("仅支持 http(s) 或相对路径的 .jsonl / .txt 链接", true);
+    showToast("仅支持 http(s) 或相对路径的 UTF-8 JSONL（.jsonl / .txt）链接", true);
     return;
   }
   const token = ++activeFetchToken;
@@ -1799,7 +1789,7 @@ async function loadBankFromUrl(rawUrl, customTitle = "") {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const rawText = await resp.text();
     if (token !== activeFetchToken) return;
-    const isCatalog = trimmed === ACTIVE_CATALOG_URL;
+    const isCatalog = ALLOW_CATALOG && trimmed === ACTIVE_CATALOG_URL;
     const items = loadBankText(rawText, {
       bankName: label,
       bankNote: isCatalog ? `订阅目录（${itemsCountNote(rawText)}）· 点击卡片「打开此题库」切换` : `远程题库：${trimmed}`,
@@ -1807,9 +1797,8 @@ async function loadBankFromUrl(rawUrl, customTitle = "") {
       activeBuiltinId: "",
       downloadName: `${bankNameFromUrl(trimmed)}.jsonl`,
     });
-    if (catalogBtn) catalogBtn.hidden = isCatalog;
+    if (catalogBtn) catalogBtn.hidden = !ALLOW_CATALOG || isCatalog;
     syncSrcQueryParam(isCatalog ? "" : trimmed);
-    const urlInput = document.getElementById("bank-url-input");
     if (urlInput) urlInput.value = isCatalog ? "" : trimmed;
     showToast(`已载入「${label}」（${items.length} 条）`);
   } catch (err) {
@@ -1826,38 +1815,68 @@ function itemsCountNote(rawText) {
 const urlForm = document.getElementById("url-load-form");
 const urlInput = document.getElementById("bank-url-input");
 const catalogBtn = document.getElementById("catalog-btn");
-let ACTIVE_CATALOG_URL = "./subscription.jsonl";
+const srcParamHint = document.getElementById("src-param-hint");
+const siteSearchHint = document.getElementById("site-search-hint");
+let ACTIVE_CATALOG_URL = rootEl?.dataset.catalogUrl || "./subscription.jsonl";
+
+if (srcParamHint) {
+  srcParamHint.hidden = !ALLOW_SRC_PARAM;
+}
+if (siteSearchHint) {
+  const hasHostSiteSearch = Boolean(
+    document.getElementById("search-panel") || document.getElementById("search-toggle"),
+  );
+  siteSearchHint.hidden =
+    siteSearchHintAttr === "on"
+      ? false
+      : siteSearchHintAttr === "off"
+        ? true
+        : !hasHostSiteSearch;
+}
 
 if (catalogBtn) {
-  catalogBtn.addEventListener("click", () => {
-    void loadBankFromUrl(ACTIVE_CATALOG_URL, "订阅目录");
-  });
+  if (ALLOW_CATALOG) {
+    catalogBtn.addEventListener("click", () => {
+      void loadBankFromUrl(ACTIVE_CATALOG_URL, "订阅目录");
+    });
+  } else {
+    catalogBtn.hidden = true;
+  }
 }
 
-if (urlForm && urlInput) {
-  urlForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    void loadBankFromUrl(urlInput.value);
-  });
+if (urlForm) {
+  if (ALLOW_URL_FORM && urlInput) {
+    urlForm.hidden = false;
+    urlForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void loadBankFromUrl(urlInput.value);
+    });
+  } else {
+    urlForm.hidden = true;
+  }
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && !initialBankHandled && (ALLOW_SRC_PARAM || ALLOW_CATALOG)) {
   try {
     const params = new URLSearchParams(window.location?.search || "");
-    const initialSrc = params.get("src");
-    const initialSub = params.get("sub");
-    const initialQ = params.get("q") || "";
-    ACTIVE_CATALOG_URL = initialSub && isSafeBankUrl(initialSub) ? initialSub : "./subscription.jsonl";
-    const targetUrl = initialSrc || ACTIVE_CATALOG_URL;
+    const initialSrc = ALLOW_SRC_PARAM ? params.get("src") : null;
+    const initialSub = ALLOW_SRC_PARAM ? params.get("sub") : null;
+    const initialQ = ALLOW_SRC_PARAM ? params.get("q") || "" : "";
+    if (initialSub && isSafeBankUrl(initialSub)) {
+      ACTIVE_CATALOG_URL = initialSub;
+    }
+    const targetUrl = initialSrc || (ALLOW_CATALOG ? ACTIVE_CATALOG_URL : "");
     const targetTitle = initialSrc ? "" : "订阅目录";
-    if (initialSrc && urlInput) urlInput.value = initialSrc;
-    void loadBankFromUrl(targetUrl, targetTitle).then(() => {
-      if (initialQ) {
-        els.query.value = initialQ;
-        els.clearBtn.hidden = false;
-        runSearch();
-      }
-    });
+    if (initialSrc && urlInput && ALLOW_URL_FORM) urlInput.value = initialSrc;
+    if (targetUrl) {
+      void loadBankFromUrl(targetUrl, targetTitle).then(() => {
+        if (initialQ) {
+          els.query.value = initialQ;
+          els.clearBtn.hidden = false;
+          runSearch();
+        }
+      });
+    }
   } catch {
     // ignore invalid query string
   }

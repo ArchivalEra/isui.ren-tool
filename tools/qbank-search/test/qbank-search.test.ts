@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import {
   isSubjectiveType,
   normalizeText,
@@ -183,7 +184,11 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
   assert.match(html, /data-stale-check="off"/);
   assert.match(html, /palette-toggle/);
   assert.match(html, /id="url-load-form"/);
+  assert.match(html, /id="site-search-hint" hidden/);
+  assert.match(html, /Ctrl\/⌘\+K/);
+  assert.match(html, /id="src-param-hint"/);
   assert.match(html, /\.jsonl,\.txt/);
+  assert.match(html, /不解析自由文本题库/);
   assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
 
   assert.match(js, /Rich content renderer/);
@@ -193,9 +198,174 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
   assert.match(js, /loadBankFromUrl/);
   assert.match(js, /isSubjectiveType/);
   assert.match(js, /stripImageUrls/);
+  assert.match(js, /if \(IS_CUSTOM_MODE && BUILTIN_BANKS\.length > 0 && window\.location\?\.search\)/);
+  assert.equal(js.includes("if (false && window.location?.search)"), false);
+  assert.match(js, /new Set\(\["single"/);
+  assert.equal(/new Set\s{2,}\(\[/.test(js), false);
+
+  const parserDistJs = fs.readFileSync(path.join(ROOT, "dist-node/parser.js"), "utf8");
+  assert.equal(/new Set\s{2,}\(\[/.test(parserDistJs), false);
+
+  const formatDistJs = fs.readFileSync(path.join(ROOT, "dist-node/format.js"), "utf8");
+  assert.match(formatDistJs, /cells\.join\("   "\)/);
 
   assert.match(css, /\[data-theme="dark"\] \.shirone-tool-qsearch/);
   assert.match(css, /qbank-lightbox/);
+  assert.equal(/^\.(url-load-form|url-load-input|qsearch-foot|btn-primary|visually-hidden)\b/m.test(css), false);
+  assert.match(css, /\.shirone-tool-qsearch \.url-load-form/);
+  assert.match(css, /\.shirone-tool-qsearch \.qsearch-foot/);
+  assert.match(css, /\.article-container:has\(\.shirone-tool-qsearch\) \.qsearch-foot/);
+  assert.match(css, /\.shirone-tool-qsearch \.visually-hidden:where/);
+});
+
+function runToolJsSmoke(opts: {
+  dataset: Record<string, string>;
+  search: string;
+  builtinBanks?: Array<{ id: string; label: string; url: string }>;
+  hasSearchPanel?: boolean;
+}) {
+  const fetched: string[] = [];
+  const makeEl = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    hidden: id === "site-search-hint" || id === "catalog-btn",
+    value: "",
+    textContent: "",
+    open: false,
+    disabled: false,
+    children: [] as unknown[],
+    dataset: id === "root" ? { ...opts.dataset } : {},
+    classList: {
+      add() {},
+      remove() {},
+      toggle() {},
+      contains() {
+        return false;
+      },
+    },
+    addEventListener() {},
+    setAttribute() {},
+    appendChild(child: unknown) {
+      this.children.push(child);
+      return child;
+    },
+    replaceChildren(...nodes: unknown[]) {
+      this.children = nodes;
+    },
+    focus() {},
+    select() {},
+    closest() {
+      return makeEl(`${id}-wrap`);
+    },
+    ...extra,
+  });
+
+  const els = new Map<string, ReturnType<typeof makeEl>>();
+  const getEl = (id: string) => {
+    if (id === "search-panel" && !opts.hasSearchPanel) return null;
+    if (id === "search-toggle") return null;
+    if (id === "palette-popover") return null;
+    if (id === "bank-data") return null;
+    if (id === "builtin-banks") {
+      return opts.builtinBanks
+        ? makeEl(id, { textContent: JSON.stringify(opts.builtinBanks) })
+        : null;
+    }
+    if (!els.has(id)) els.set(id, makeEl(id));
+    return els.get(id)!;
+  };
+  const rootEl = makeEl("root");
+  const sampleLine = SAMPLE_LINES[0];
+
+  const sandbox = {
+    URL,
+    URLSearchParams,
+    console,
+    setTimeout,
+    clearTimeout,
+    HTMLElement: class HTMLElement {},
+    document: {
+      title: "qbank-search test",
+      activeElement: null,
+      body: makeEl("body"),
+      querySelector(sel: string) {
+        return sel === ".shirone-tool-qsearch" ? rootEl : null;
+      },
+      getElementById: getEl,
+      createElement(tag: string) {
+        return makeEl(tag);
+      },
+      createDocumentFragment() {
+        return makeEl("frag");
+      },
+      createTextNode(text: string) {
+        return { textContent: text };
+      },
+      addEventListener() {},
+    },
+    window: {
+      location: {
+        href: `https://isui.ren/tool/qbank-search/${opts.search}`,
+        search: opts.search,
+      },
+      history: {
+        replaceState() {},
+      },
+      addEventListener() {},
+      setTimeout,
+    },
+    fetch: async (url: string) => {
+      fetched.push(url);
+      return {
+        ok: true,
+        status: 200,
+        async text() {
+          return `${sampleLine}\n`;
+        },
+      };
+    },
+  };
+
+  const toolJs = fs.readFileSync(path.join(ROOT, "dist/tool.js"), "utf8");
+  vm.runInNewContext(toolJs, sandbox);
+  return { fetched, getEl };
+}
+
+test("web runtime respects ?bank= deep link without clobbering, loader data-* flags, and site-search-hint", async () => {
+  const bankCase = runToolJsSmoke({
+    dataset: { bankMode: "custom" },
+    search: "?bank=math",
+    builtinBanks: [{ id: "math", label: "工程数学", url: "./banks/math.jsonl" }],
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(bankCase.fetched, ["./banks/math.jsonl"]);
+  assert.equal(bankCase.getEl("site-search-hint")?.hidden, true);
+
+  const disabledCase = runToolJsSmoke({
+    dataset: {
+      bankMode: "custom",
+      srcParam: "off",
+      urlForm: "off",
+      catalog: "off",
+    },
+    search: "?src=https://example.com/bank.jsonl",
+    hasSearchPanel: true,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(disabledCase.fetched, []);
+  assert.equal(disabledCase.getEl("url-load-form")?.hidden, true);
+  assert.equal(disabledCase.getEl("catalog-btn")?.hidden, true);
+  assert.equal(disabledCase.getEl("src-param-hint")?.hidden, true);
+  assert.equal(disabledCase.getEl("site-search-hint")?.hidden, false);
+
+  const defaultCatalogCase = runToolJsSmoke({
+    dataset: { bankMode: "custom" },
+    search: "",
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(defaultCatalogCase.fetched, ["./subscription.jsonl"]);
+  assert.equal(defaultCatalogCase.getEl("url-load-form")?.hidden, false);
+  assert.equal(defaultCatalogCase.getEl("src-param-hint")?.hidden, false);
+  assert.equal(defaultCatalogCase.getEl("site-search-hint")?.hidden, true);
 });
 
 test("subscription.jsonl reuses standard qbank-search JSONL schema (zero custom fields) and searches via searchBank", () => {

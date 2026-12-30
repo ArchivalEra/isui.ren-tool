@@ -1,5 +1,7 @@
 /**
  * Strict JSONL question-bank parser and validator.
+ * Note: `.txt` / `.jsonl.txt` inputs must still contain strict UTF-8 JSONL (one JSON object per non-empty line);
+ * arbitrary free-form plain-text question banks are NOT parsed.
  * Supports objective (`single` | `multi` | `boolean`) and subjective (`fill` | `short` | `calc`),
  * plus rich content metadata (`hints`, `explanation`, `review`, `source`, `tags`).
  */

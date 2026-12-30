@@ -15,8 +15,70 @@ import { parseBankJsonl } from "../src/parser.ts";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
+function isErasedLineOnly(rawLine: string, strippedLine: string): boolean {
+  if (strippedLine.trim() !== "") return false;
+  return rawLine.trim() !== "";
+}
+
+function collapseErasedWhitespace(raw: string, stripped: string): string {
+  if (raw.length !== stripped.length) return stripped;
+  const rawLines = raw.split("\n");
+  const strLines = stripped.split("\n");
+  const outLines: string[] = [];
+
+  for (let li = 0; li < rawLines.length; li += 1) {
+    const rLine = rawLines[li];
+    const sLine = strLines[li];
+    if (isErasedLineOnly(rLine, sLine)) continue;
+    if (rLine === sLine) {
+      outLines.push(sLine);
+      continue;
+    }
+
+    let out = "";
+    let i = 0;
+    while (i < sLine.length) {
+      if (sLine[i] !== " " && sLine[i] !== "\t") {
+        out += sLine[i];
+        i += 1;
+        continue;
+      }
+      const start = i;
+      let hasErased = false;
+      let firstErasedChar = "";
+      while (i < sLine.length && (sLine[i] === " " || sLine[i] === "\t")) {
+        if (rLine[i] !== sLine[i]) {
+          if (!hasErased) firstErasedChar = rLine[i];
+          hasErased = true;
+        }
+        i += 1;
+      }
+      const run = sLine.slice(start, i);
+      if (!hasErased) {
+        out += run;
+        continue;
+      }
+      const next = i < sLine.length ? sLine[i] : "";
+      const prev = out.length > 0 ? out[out.length - 1] : "";
+      if (next === "") continue;
+      if (next === "," || next === ";" || next === ")" || next === "]") continue;
+      if (prev === "(" || prev === "[") continue;
+      if (next === "(" && firstErasedChar === "<") continue;
+      if (start === 0) {
+        out += run.replace(/ +$/, "");
+        continue;
+      }
+      out += " ";
+    }
+    outLines.push(out);
+  }
+  return outLines.join("\n");
+}
+
 function stripTs(code: string): string {
-  return stripTypeScriptTypes(code, { mode: "strip" });
+  const normalized = code.replace(/\r\n?/g, "\n");
+  const stripped = stripTypeScriptTypes(normalized, { mode: "strip" });
+  return collapseErasedWhitespace(normalized, stripped);
 }
 
 function rewriteTsImportsForNode(js: string, isBin = false): string {
@@ -143,7 +205,7 @@ function buildWebSlot(): void {
     lang: "zh-CN",
     title: "qbank-search · 自定义题库",
     description:
-      "纯前端 JSONL / TXT 题库检索工具，支持 ?src= 直链加载、本地拖入、离线 KaTeX 公式、Markdown 表格、图片灯箱与 Anki 导出。",
+      "纯前端严格 JSONL 题库检索工具（.jsonl / .jsonl.txt，不解析自由文本），支持 ?src= 直链加载、本地拖入、离线 KaTeX 公式、Markdown 表格、图片灯箱与 Anki 导出。",
     siteTitle: "isui.ren工具库",
     siteHomeHref: "../",
     staleCheck: false,

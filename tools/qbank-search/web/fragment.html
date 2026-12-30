@@ -4,7 +4,7 @@
   <div class="page-header">
     <div>
       <h1 id="bank-title">自定义题库</h1>
-      <p class="subtitle" id="bank-subtitle">未载入题库 · 支持 ?src= 直链、导入或拖入 .jsonl / .txt 文件</p>
+      <p class="subtitle" id="bank-subtitle">未载入题库 · 支持导入或拖入 UTF-8 JSONL（.jsonl / .jsonl.txt）文件</p>
     </div>
     <div class="bank-actions">
       <label class="builtin-select-wrap" for="builtin-bank-select" hidden>
@@ -17,7 +17,7 @@
       <button type="button" class="btn" id="download-bank-btn" hidden>下载题库 (.jsonl)</button>
       <button type="button" class="btn" id="export-anki-btn" hidden>导出 Anki (.txt)</button>
       <button type="button" class="btn" id="catalog-btn" hidden>订阅目录</button>
-      <button type="button" class="btn" id="import-btn">导入 (.jsonl / .txt)</button>
+      <button type="button" class="btn" id="import-btn">导入 (.jsonl / .jsonl.txt)</button>
       <button type="button" class="btn" id="reset-btn" hidden>清空题库</button>
     </div>
   </div>
@@ -55,17 +55,17 @@
           <div class="chips" id="type-chips" role="group" aria-label="题型筛选"></div>
           <div class="chips display-chips" id="display-chips" role="group" aria-label="按需显示控制"></div>
           <p class="hint" id="search-hint">
-            快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Esc</span> 清空 · 支持拖入 .jsonl / .txt 或 ?src= 直链
+            快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Esc</span> 清空<span id="site-search-hint" hidden> · <span class="kbd">Ctrl/⌘+K</span> 全站搜索</span> · 支持拖入 UTF-8 JSONL（.jsonl / .jsonl.txt）<span id="src-param-hint">或 ?src= 直链</span>
           </p>
         </div>
       </form>
       <form id="url-load-form" class="url-load-form" aria-label="从链接加载题库">
-        <label for="bank-url-input" class="visually-hidden">远程 .jsonl 或 .txt 题库链接</label>
+        <label for="bank-url-input" class="visually-hidden">远程 UTF-8 JSONL（.jsonl 或 .txt）题库链接</label>
         <input
           id="bank-url-input"
           class="url-load-input"
           type="url"
-          placeholder="粘贴 .jsonl / .txt 直链（或直接通过 ?src=<url> 打开）"
+          placeholder="粘贴 UTF-8 JSONL 直链（.jsonl / .jsonl.txt，或通过 ?src=<url> 打开）"
           autocomplete="off"
           spellcheck="false"
         />
@@ -77,7 +77,7 @@
   <details class="spec-card" id="jsonl-spec" open>
     <summary class="spec-summary">JSONL 题库格式规范与示例（UTF-8，每行一题，仅本地解析不上传）</summary>
     <div class="spec-body">
-      <p class="spec-lead">采用国际通用 <code>.jsonl</code>（JSON Lines）格式，每行一个独立 JSON 对象，无外层数组，禁未知字段。支持 <code>LaTeX</code> 矩阵/公式（本地离线 KaTeX）、图片与电路图（<code>![alt](src)</code>，兼容相对路径 / HTTPS / <code>data:image/webp</code> / <code>data:image/svg+xml</code>）、Markdown 表格与代码块。</p>
+      <p class="spec-lead">采用国际通用 <code>.jsonl</code>（JSON Lines）格式，每行一个独立 JSON 对象，无外层数组，禁未知字段。<code>.txt</code> / <code>.jsonl.txt</code> 仅表示纯文本扩展名承载的 UTF-8 JSONL 内容，不解析自由文本题库。支持 <code>LaTeX</code> 矩阵/公式（本地离线 KaTeX）、图片与电路图（<code>![alt](src)</code>，兼容相对路径 / HTTPS / <code>data:image/webp</code> / <code>data:image/svg+xml</code>）、Markdown 表格与代码块。</p>
       <div class="spec-table-wrap">
         <table class="spec-table">
           <thead>
@@ -130,7 +130,7 @@
   </dialog>
 
   <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
-    <div class="drop-box">松开以在本地载入题库（.jsonl / .txt）</div>
+    <div class="drop-box">松开以在本地载入 UTF-8 JSONL 题库（.jsonl / .jsonl.txt）</div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
