@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-bundler TypeScript build for @isui/qsearch.
+ * Zero-bundler TypeScript build for @archivalera/qsearch.
  * Uses shirone-reader/shell (renderToolShell) directly and copies shirone-reader + KaTeX (.woff2)
  * locally so the built tool slot stays 100% standalone and offline-ready.
  */
@@ -184,4 +184,4 @@ function buildWebSlot(): void {
 
 buildNodePackage();
 buildWebSlot();
-console.log("Built @isui/qsearch -> dist-node/ and dist/");
+console.log("Built @archivalera/qsearch -> dist-node/ and dist/");

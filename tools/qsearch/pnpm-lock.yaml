@@ -7,7 +7,7 @@ settings:
 importers:
 
   .:
-    dependencies:
+    devDependencies:
       katex:
         specifier: ^0.16.22
         version: 0.16.47

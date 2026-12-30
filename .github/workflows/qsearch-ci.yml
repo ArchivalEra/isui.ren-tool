@@ -1,0 +1,43 @@
+# Dedicated path-scoped CI for @archivalera/qsearch (independent from other tools).
+name: qsearch-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/qsearch/**"
+      - ".github/workflows/qsearch-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/qsearch/**"
+      - ".github/workflows/qsearch-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Install, build, test, and dry-run pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --dir tools/qsearch install --frozen-lockfile
+          pnpm --dir tools/qsearch build
+          pnpm --dir tools/qsearch test
+          pnpm --dir tools/qsearch pack --dry-run

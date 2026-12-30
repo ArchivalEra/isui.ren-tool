@@ -16,6 +16,7 @@
 
 # ---- workflows ----
 !/.github/workflows/pages.yml
+!/.github/workflows/qsearch-ci.yml
 !/.github/workflows/release-qsearch.yml
 
 # ---- shared site assets ----

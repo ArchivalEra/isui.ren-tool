@@ -1,10 +1,12 @@
 {
-  "name": "@isui/qsearch",
+  "name": "@archivalera/qsearch",
   "version": "0.2.0",
-  "private": true,
-  "description": "Zero-runtime-backend JSONL/TXT question-bank parser, search engine, CLI, and rich-text offline web UI.",
+  "description": "Zero-runtime-dependency JSONL/TXT question-bank parser, search engine, CLI, and rich-text offline web UI.",
   "type": "module",
   "license": "MPL-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.6"
   },
@@ -46,7 +48,7 @@
     "./LICENSE": "./LICENSE"
   },
   "bin": {
-    "qbank-search": "./dist-node/qbank-search.js"
+    "qbank-search": "dist-node/qbank-search.js"
   },
   "files": [
     "src",
@@ -60,7 +62,7 @@
     "prepack": "node scripts/build.ts",
     "test": "node --test test/qbank-search.test.ts"
   },
-  "dependencies": {
+  "devDependencies": {
     "katex": "^0.16.22",
     "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
   }
