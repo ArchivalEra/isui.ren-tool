@@ -1,22 +1,24 @@
 /**
- * HTML renderer for isui.ren/tool/ powered directly by shirone-reader (MIT).
+ * HTML renderer for isui.ren/tool/ powered by shirone-reader (MIT)
+ * and the single-source-of-truth nav-structure.mjs model (S26-1 pattern).
  * Zero cross-site navigation; zero external runtime requests.
- * All internal asset/tool paths are relative (./...).
  */
 
 import { escapeHtml, renderToolShell } from "shirone-reader/shell";
+import {
+  CATEGORY_LABELS,
+  ROOT_LABEL,
+  SITE_URL,
+  buildBreadcrumbs,
+  buildNavModel,
+  canonicalUrlOf,
+  renderBreadcrumbsHtml,
+  renderNavHtml,
+  rootRelOf,
+  sitePathOf,
+} from "./nav-structure.mjs";
 
-export { escapeHtml };
-
-export const CATEGORY_LABELS = {
-  all: "全部",
-  utility: "实用",
-  dev: "开发",
-  media: "媒体",
-  math: "计算",
-  network: "网络",
-  other: "其他",
-};
+export { CATEGORY_LABELS, SITE_URL, escapeHtml };
 
 export const STATUS_LABELS = {
   ready: "ready",
@@ -24,7 +26,6 @@ export const STATUS_LABELS = {
   wip: "wip",
 };
 
-export const SITE_URL = "https://isui.ren/tool/";
 export const REPO_URL = "https://github.com/ArchivalEra/isui.ren-tool";
 
 export function formatUtcTimestamp(iso) {
@@ -34,11 +35,12 @@ export function formatUtcTimestamp(iso) {
 }
 
 function renderCard(tool, index) {
-  const href = `./${tool.slug}/${tool.entry === "index.html" ? "" : tool.entry}`;
+  const sitePath = sitePathOf(tool.slug, tool.entry);
+  const href = `./${sitePath}`;
   const idx = String(index + 1).padStart(2, "0");
   const statusLabel = STATUS_LABELS[tool.status] || tool.status;
   const catLabel = CATEGORY_LABELS[tool.category] || tool.category;
-  const route = `/tool/${tool.slug}/`;
+  const route = `/tool/${sitePath}`;
   const searchHaystack = [
     tool.slug,
     tool.title,
@@ -51,9 +53,11 @@ function renderCard(tool, index) {
     .join(" ")
     .toLowerCase();
 
-  return `<a class="hub-card-link" href="${escapeHtml(href)}" data-category="${escapeHtml(
-    tool.category,
-  )}" data-status="${escapeHtml(tool.status)}" data-search="${escapeHtml(searchHaystack)}">
+  return `<a class="hub-card-link" href="${escapeHtml(href)}" data-path="${escapeHtml(
+    sitePath,
+  )}" data-category="${escapeHtml(tool.category)}" data-status="${escapeHtml(
+    tool.status,
+  )}" data-search="${escapeHtml(searchHaystack)}">
     <article class="hub-card">
       <div class="hub-card-head">
         <span>${idx} · ${escapeHtml(catLabel)}</span>
@@ -71,33 +75,31 @@ function renderCard(tool, index) {
   </a>`;
 }
 
-function buildNav(tools, { homeHref = "./", homeActive = true } = {}) {
-  const items = [{ label: "Tools 索引", href: homeHref, active: homeActive }];
-  if (tools.length > 0) {
-    items.push({
-      label: "工具列表",
-      expanded: true,
-      children: tools.map((t) => ({
-        label: t.title,
-        href: `${homeHref === "./" ? "./" : homeHref}${t.slug}/${t.entry === "index.html" ? "" : t.entry}`,
-      })),
-    });
-  }
-  return items;
-}
-
 function renderFooter({ includeManifest = true } = {}) {
   const manifestPart = includeManifest
-    ? `<span aria-hidden="true">·</span><a href="./manifest.json">manifest.json</a>`
+    ? ` · <a href="./manifest.json">manifest.json</a>`
     : "";
-  return `<div class="hub-footer">
-    <span>Site: AGPL-3.0-only (tools carry own LICENSE)</span>
-    <span aria-hidden="true">·</span>
-    <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Corresponding Source</a>
-    <span aria-hidden="true">·</span>
-    <span>shirone-reader (MIT)</span>
-    ${manifestPart}
-  </div>`;
+  return `<p class="site-footer__legal">
+      Site: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0-only</a> ·
+      各工具遵循各自 LICENSE ·
+      <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Corresponding Source</a> ·
+      shirone-reader (MIT)${manifestPart}
+    </p>
+    <p class="site-footer__disclaimer">
+      全部工具均为纯本地静态运行，导入文件不会离开浏览器。
+    </p>`;
+}
+
+function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml }) {
+  let out = html.replace(/<html(\s[^>]*)?>/i, (tag, attrs = "") => {
+    if (/\bdata-root=/.test(attrs)) return tag;
+    return `<html${attrs} data-root="${escapeHtml(rootRel)}">`;
+  });
+  out = out.replace(
+    /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
+    `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
+  );
+  return out;
 }
 
 function buildFilterScript() {
@@ -179,6 +181,12 @@ function buildFilterScript() {
 }
 
 export function renderToolPage({ tools, generatedAt }) {
+  const sitePath = "";
+  const rootRel = rootRelOf(sitePath);
+  const navModel = buildNavModel(tools, sitePath);
+  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel, ROOT_LABEL);
+  const navHtml = renderNavHtml(navModel.nodes, sitePath, rootRel);
+
   const readyCount = tools.filter((t) => t.status === "ready").length;
   const hasNonReady = tools.some((t) => t.status !== "ready");
   const categories = ["all", ...new Set(tools.map((t) => t.category))];
@@ -248,25 +256,31 @@ export function renderToolPage({ tools, generatedAt }) {
     ${bodySection}
   </div>`;
 
-  return renderToolShell({
+  const rawHtml = renderToolShell({
     lang: "zh-CN",
     title: "Tools · isui.ren/tool",
     description: "They always work. 静态自托管工具索引。",
     siteTitle: "isui.ren / tool",
-    siteHomeHref: "./",
+    siteHomeHref: rootRel,
     staleCheck: false,
     includeStaleIndicator: false,
     includePalette: true,
     slashOwner: "tool",
-    nav: buildNav(tools, { homeHref: "./", homeActive: true }),
-    breadcrumbs: [{ label: "isui.ren / tool" }],
-    stylesheets: ["./assets/shirone-reader/shirone-reader.css", "./hub.css"],
-    headHtml: `<meta name="color-scheme" content="light dark">\n  <link rel="canonical" href="${SITE_URL}">\n  <link rel="icon" href="./favicon.svg" type="image/svg+xml">`,
+    bodyAttrs: { "data-site-path": sitePath },
+    navHtml,
+    breadcrumbs,
+    stylesheets: [`${rootRel}assets/shirone-reader/shirone-reader.css`, `${rootRel}hub.css`],
+    headHtml: `<meta name="color-scheme" content="light dark">\n  <link rel="canonical" href="${canonicalUrlOf(sitePath)}">\n  <link rel="icon" href="${rootRel}favicon.svg" type="image/svg+xml">`,
     contentHtml,
     footerHtml: renderFooter({ includeManifest: true }),
     data: [{ id: "tool-manifest-meta", value: { schema: 1, generatedAt, count: tools.length, siteUrl: SITE_URL } }],
-    scripts: ["./assets/shirone-reader/shirone-reader.js"],
+    scripts: [`${rootRel}assets/shirone-reader/shirone-reader.js`, `${rootRel}assets/drawer-sync.js`],
     bodyHtml: tools.length > 0 ? buildFilterScript() : "",
+  });
+
+  return stampUnifiedChrome(rawHtml, {
+    rootRel,
+    breadcrumbsHtml: renderBreadcrumbsHtml(breadcrumbs),
   });
 }
 
@@ -281,8 +295,10 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
   if (css) {
     headParts.push(`<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
   }
+  const breadcrumbs = [{ label: ROOT_LABEL, href: SITE_URL, dataPath: "" }, { label: "404" }];
+  const navNodes = [{ id: "root", label: ROOT_LABEL, href: "" }];
 
-  return renderToolShell({
+  const rawHtml = renderToolShell({
     lang: "zh-CN",
     title: "404 · isui.ren/tool",
     siteTitle: "isui.ren / tool",
@@ -291,8 +307,9 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
     includeStaleIndicator: false,
     includePalette: false,
     slashOwner: "tool",
-    nav: [{ label: "Tools 索引", href: SITE_URL }],
-    breadcrumbs: [{ label: "isui.ren / tool", href: SITE_URL }, { label: "404" }],
+    bodyAttrs: { "data-site-path": "404.html" },
+    navHtml: renderNavHtml(navNodes, "404.html", SITE_URL),
+    breadcrumbs,
     stylesheets: css ? [] : ["./assets/shirone-reader/shirone-reader.css", "./hub.css"],
     headHtml: headParts.join("\n  "),
     contentHtml: `<div class="tool-hub">
@@ -303,5 +320,10 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
       </section>
     </div>`,
     footerHtml: renderFooter({ includeManifest: false }),
+  });
+
+  return stampUnifiedChrome(rawHtml, {
+    rootRel: SITE_URL,
+    breadcrumbsHtml: renderBreadcrumbsHtml(breadcrumbs),
   });
 }

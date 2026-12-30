@@ -25,6 +25,7 @@
 
 # ---- static builder & tests ----
 !/scripts/build.mjs
+!/scripts/nav-structure.mjs
 !/scripts/render.mjs
 !/scripts/test.mjs
 

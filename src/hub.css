@@ -269,6 +269,16 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.site-title-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.site-footer__disclaimer {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
 .hub-footer {
   display: flex;
   flex-wrap: wrap;

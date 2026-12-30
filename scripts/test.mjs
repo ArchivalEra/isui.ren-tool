@@ -10,6 +10,19 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSite, copyTree, discoverTools, validateToolManifest } from "./build.mjs";
+import {
+  DRAWER_SYNC_JS,
+  ROOT_LABEL,
+  SITE_URL,
+  buildBreadcrumbs,
+  buildNavModel,
+  canonicalUrlOf,
+  collectActive,
+  renderBreadcrumbsHtml,
+  renderNavHtml,
+  rootRelOf,
+  sitePathOf,
+} from "./nav-structure.mjs";
 import { escapeHtml, renderNotFoundPage, renderToolPage } from "./render.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -213,12 +226,84 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
 
     const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
     assert.match(html, /href="\.\/qbank-search\/"/);
+    assert.match(html, /data-root="\.\/"/);
+    assert.match(html, /data-site-path=""/);
+    assert.match(html, /data-node-id="tool:qbank-search"/);
+    assert.match(html, /data-path="qbank-search\/"/);
+    assert.match(html, /aria-label="当前路径"/);
+    assert.match(html, /src="\.\/assets\/drawer-sync\.js"/);
+    assert.match(html, new RegExp(`href="${SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.equal(html.includes('<div class="site-footer">'), false);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
+
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "nav-structure.json")));
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "drawer-sync.js")));
+    const navJson = JSON.parse(fs.readFileSync(path.join(outDir, "assets", "nav-structure.json"), "utf8"));
+    assert.equal(navJson.v, 1);
+    assert.ok(Array.isArray(navJson.nodes) && navJson.nodes.length >= 2);
+
+    const toolHtml = fs.readFileSync(path.join(outDir, "qbank-search", "index.html"), "utf8");
+    assert.match(toolHtml, /data-root="\.\.\/"/);
+    assert.match(toolHtml, /data-site-path="qbank-search\/"/);
+    assert.match(toolHtml, /data-node-id="tool:qbank-search"/);
+    assert.match(toolHtml, /class="drawer-nav-item active" data-node-id="tool:qbank-search"/);
+    assert.match(toolHtml, /aria-label="当前路径"/);
+    assert.match(toolHtml, /<a href="\.\.\/" data-path="">工具目录<\/a>/);
+    assert.match(toolHtml, /src="\.\.\/assets\/drawer-sync\.js"/);
+    assert.match(toolHtml, /<link rel="canonical" href="https:\/\/isui\.ren\/tool\/qbank-search\/">/);
+    assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(toolHtml), false);
 
     const emptyHtml = renderToolPage({ tools: [], generatedAt: res.generatedAt });
     assert.match(emptyHtml, /工具目录为空/);
     assert.match(renderNotFoundPage(), /返回 \/tool\//);
   });
+});
+
+test("nav-structure keeps sidebar, breadcrumbs, and canonical URL space unified", () => {
+  assert.equal(sitePathOf("", "index.html"), "");
+  assert.equal(sitePathOf("qbank-search", "index.html"), "qbank-search/");
+  assert.equal(sitePathOf("calc", "app.html"), "calc/app.html");
+  assert.equal(rootRelOf(""), "./");
+  assert.equal(rootRelOf("qbank-search/"), "../");
+  assert.equal(rootRelOf("a/b/"), "../../");
+  assert.equal(canonicalUrlOf("qbank-search/"), "https://isui.ren/tool/qbank-search/");
+
+  const single = buildNavModel(
+    [{ slug: "qbank-search", title: "QBank Search", category: "utility", entry: "index.html" }],
+    "qbank-search/",
+  );
+  assert.deepEqual(single.activeIds, ["tool:qbank-search"]);
+  assert.deepEqual(single.expandedIds, ["group:tools"]);
+
+  const singleCrumbs = buildBreadcrumbs(single.nodes, "qbank-search/", "../");
+  assert.deepEqual(
+    singleCrumbs.map((c) => c.label),
+    [ROOT_LABEL, "实用", "QBank Search"],
+  );
+  const crumbsHtml = renderBreadcrumbsHtml(singleCrumbs);
+  assert.match(crumbsHtml, /<a href="\.\.\/" data-path="">工具目录<\/a>/);
+  assert.match(crumbsHtml, /<span class="m3-breadcrumb-plain">实用<\/span>/);
+  assert.match(crumbsHtml, /<span class="current-crumb" aria-current="page">QBank Search<\/span>/);
+  assert.equal(crumbsHtml.includes('href="#"'), false);
+
+  const multi = buildNavModel(
+    [
+      { slug: "a", title: "Tool A", category: "utility", entry: "index.html" },
+      { slug: "b", title: "Tool B", category: "dev", entry: "index.html" },
+    ],
+    "b/",
+  );
+  assert.deepEqual(multi.activeIds, ["tool:b"]);
+  assert.deepEqual(multi.expandedIds, ["cat:dev"]);
+  assert.deepEqual(collectActive(multi.nodes, ""), { activeIds: ["root"], expandedIds: [] });
+
+  const navHtml = renderNavHtml(multi.nodes, "b/", "../");
+  assert.match(navHtml, /data-node-id="cat:dev"/);
+  assert.match(navHtml, /class="drawer-nav-group expanded" data-node-id="cat:dev"/);
+  assert.match(navHtml, /class="drawer-nav-group collapsed" data-node-id="cat:utility"/);
+  assert.match(navHtml, /class="drawer-nav-item active" data-node-id="tool:b"/);
+  assert.match(DRAWER_SYNC_JS, /function collectActive\(/);
+  assert.match(DRAWER_SYNC_JS, /assets\/nav-structure\.json/);
 });
 
 test("hub stylesheet consumes shirone-reader M3E tokens with subgrid and content-visibility", () => {

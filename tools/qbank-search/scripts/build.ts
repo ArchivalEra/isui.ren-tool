@@ -149,13 +149,14 @@ function buildWebSlot(): void {
     includeStaleIndicator: false,
     includePalette: true,
     slashOwner: "tool",
+    bodyAttrs: { "data-site-path": "qbank-search/" },
     nav: [
-      { label: "← Tools 索引", href: "../" },
+      { label: "工具目录", href: "../" },
       { label: "qbank-search · 自定义题库", href: "./", active: true },
     ],
     breadcrumbs: [
-      { label: "isui.ren / tool", href: "../" },
-      { label: "qbank-search" },
+      { label: "工具目录", href: "../" },
+      { label: "qbank-search · 自定义题库" },
     ],
     stylesheets: [
       "./assets/shirone-reader/shirone-reader.css",
@@ -163,7 +164,8 @@ function buildWebSlot(): void {
       "./assets/katex/katex.min.css",
       "./tool.css",
     ],
-    headHtml: '<meta name="color-scheme" content="light dark">\n  <link rel="icon" href="../favicon.svg" type="image/svg+xml">',
+    headHtml:
+      '<meta name="color-scheme" content="light dark">\n  <link rel="canonical" href="https://isui.ren/tool/qbank-search/">\n  <link rel="icon" href="../favicon.svg" type="image/svg+xml">',
     contentHtml: fragmentHtml,
     footerHtml:
       '<div class="qsearch-foot"><span>MPL-2.0</span><span aria-hidden="true">·</span><a href="./LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a><span aria-hidden="true">·</span><span>shirone-reader (MIT)</span><span aria-hidden="true">·</span><span>local-only parsing</span></div>',

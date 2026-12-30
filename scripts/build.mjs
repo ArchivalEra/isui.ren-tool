@@ -17,8 +17,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CATEGORY_LABELS,
+  DRAWER_SYNC_JS,
+  ROOT_LABEL,
   SITE_URL,
+  buildBreadcrumbs,
+  buildNavModel,
+  renderBreadcrumbsHtml,
+  renderNavHtml,
+  rootRelOf,
+  sitePathOf,
+} from "./nav-structure.mjs";
+import {
   STATUS_LABELS,
+  escapeHtml,
   renderNotFoundPage,
   renderToolPage,
 } from "./render.mjs";
@@ -331,6 +342,44 @@ export function copyTree(src, dest, { skipNames = new Set(), skipDirs = new Set(
   }
 }
 
+function stampToolPageChrome(entryPath, tool, navModel) {
+  if (!entryPath.endsWith(".html") || !fs.existsSync(entryPath)) return;
+  const html = fs.readFileSync(entryPath, "utf8");
+  if (!html.includes("m3-drawer") || !html.includes("top-bar-breadcrumbs")) return;
+
+  const sitePath = sitePathOf(tool.slug, tool.entry);
+  const rootRel = rootRelOf(sitePath);
+  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel, tool.title || ROOT_LABEL);
+  const navHtml = renderNavHtml(navModel.nodes, sitePath, rootRel);
+  const breadcrumbsHtml = renderBreadcrumbsHtml(breadcrumbs);
+
+  const escRootRel = escapeHtml(rootRel);
+  const escSitePath = escapeHtml(sitePath);
+  let next = html.replace(/<html(\s[^>]*)?>/i, (tag, attrs = "") => {
+    if (/\bdata-root=/.test(attrs)) return tag.replace(/\bdata-root="[^"]*"/, `data-root="${escRootRel}"`);
+    return `<html${attrs} data-root="${escRootRel}">`;
+  });
+  next = next.replace(/<body(\s[^>]*)?>/i, (tag, attrs = "") => {
+    if (/\bdata-site-path=/.test(attrs)) {
+      return tag.replace(/\bdata-site-path="[^"]*"/, `data-site-path="${escSitePath}"`);
+    }
+    return `<body${attrs} data-site-path="${escSitePath}">`;
+  });
+  next = next.replace(
+    /<div class="drawer-nav-scroll-area">[\s\S]*?<\/div>\s*(?=<div id="sidebar-resizer")/i,
+    `<div class="drawer-nav-scroll-area">${navHtml}</div>\n      `,
+  );
+  next = next.replace(
+    /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
+    `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
+  );
+  const syncTag = `<script src="${rootRel}assets/drawer-sync.js" defer></script>`;
+  if (!next.includes("assets/drawer-sync.js")) {
+    next = next.replace(/<\/body>/i, `  ${syncTag}\n</body>`);
+  }
+  fs.writeFileSync(entryPath, next, "utf8");
+}
+
 function readLkgManifest(lkgDir) {
   if (!lkgDir) return [];
   const manifestPath = path.join(lkgDir, "manifest.json");
@@ -506,6 +555,23 @@ export function buildSite({
 
     sortTools(readyTools);
     const listedTools = readyTools.filter((t) => t.listed !== false);
+
+    // Unified single-source-of-truth nav tree + drawer-sync runtime (S26-1 pattern).
+    const sharedNavModel = buildNavModel(listedTools, null);
+    const assetsDir = path.join(stageDir, "assets");
+    fs.mkdirSync(assetsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(assetsDir, "nav-structure.json"),
+      `${JSON.stringify({ v: 1, nodes: sharedNavModel.nodes })}\n`,
+      "utf8",
+    );
+    fs.writeFileSync(path.join(assetsDir, "drawer-sync.js"), DRAWER_SYNC_JS, "utf8");
+
+    // Synchronize sidebar, breadcrumbs, data-site-path, and data-root across all tool slots.
+    for (const tool of listedTools) {
+      const entryPath = path.join(stageDir, tool.slug, tool.entry || "index.html");
+      stampToolPageChrome(entryPath, tool, sharedNavModel);
+    }
 
     const manifest = {
       schema: 1,
