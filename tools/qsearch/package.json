@@ -8,6 +8,11 @@
   "engines": {
     "node": ">=22.6"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "tools/qsearch"
+  },
   "main": "./dist-node/index.js",
   "types": "./src/index.ts",
   "exports": {
@@ -30,13 +35,29 @@
     "./format": {
       "types": "./src/format.ts",
       "import": "./dist-node/format.js"
-    }
+    },
+    "./web/fragment": "./web/fragment.html",
+    "./web/tool.css": "./web/tool.css",
+    "./web/app.js": "./web/app.js",
+    "./dist/index.html": "./dist/index.html",
+    "./dist/tool.js": "./dist/tool.js",
+    "./dist/tool.css": "./dist/tool.css",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
   },
   "bin": {
     "qbank-search": "./dist-node/qbank-search.js"
   },
+  "files": [
+    "src",
+    "dist-node",
+    "dist",
+    "web",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
     "test": "node --test test/qbank-search.test.ts"
   },
   "dependencies": {

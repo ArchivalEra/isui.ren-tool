@@ -13,6 +13,10 @@
 ## 当前工具
 
 - **`qsearch`**（`tools/qsearch/`，`MPL-2.0`）：合并本地 `qsearch` TS 核心与 `S26-1_202609` 富文本/数学渲染、图片灯箱、Anki TSV 导出、多题型与精确题号检索，直接使用原生 `shirone-reader` 壳层与本地 KaTeX（仅 `.woff2` 字体），支持 `?src=<url>` 直链与 `.jsonl` / `.txt` 拖入。
+  - **独立 Release 安装（无需 npmjs）**：推送 tag `qsearch-v<version>` 后由 `.github/workflows/release-qsearch.yml` 自动打包发布 `.tgz` + `.sha256` + OIDC 构建证明，下游可直接：
+    ```bash
+    pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qsearch-v0.2.0/isui-qsearch-0.2.0.tgz
+    ```
 
 ## 本地命令
 
