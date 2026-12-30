@@ -1,5 +1,5 @@
 {
-  "title": "qsearch · 自定义题库",
+  "title": "qbank-search · 自定义题库",
   "summary": "纯前端 JSONL / TXT 题库检索工具，支持 ?src= 直链加载或本地拖入，内置离线 KaTeX 公式、电路图灯箱、Markdown 表格与 Anki 导出。",
   "category": "utility",
   "status": "ready",
@@ -14,6 +14,6 @@
   "test": ["pnpm", "test"],
   "upstream": {
     "repo": "ArchivalEra/S26-1_202609",
-    "note": "Normalized local qsearch TS core with S26 rich-text renderer, math, lightbox, and Anki export."
+    "note": "Normalized qbank-search TS core with S26 rich-text renderer, math, lightbox, and Anki export."
   }
 }

@@ -85,7 +85,7 @@ function buildNodePackage(): void {
 function copyReaderAssets(destRoot: string): void {
   const pkgDir = path.join(ROOT, "node_modules", "shirone-reader");
   if (!fs.existsSync(pkgDir)) {
-    throw new Error("shirone-reader not found in tools/qsearch/node_modules; run pnpm --dir tools/qsearch install");
+    throw new Error("shirone-reader not found in tools/qbank-search/node_modules; run pnpm --dir tools/qbank-search install");
   }
   const dest = path.join(destRoot, "assets", "shirone-reader");
   fs.mkdirSync(dest, { recursive: true });
@@ -97,7 +97,7 @@ function copyReaderAssets(destRoot: string): void {
 function copyKatexAssets(destRoot: string): void {
   const katexDist = path.join(ROOT, "node_modules", "katex", "dist");
   if (!fs.existsSync(katexDist)) {
-    throw new Error("katex not found in tools/qsearch/node_modules; run pnpm --dir tools/qsearch install");
+    throw new Error("katex not found in tools/qbank-search/node_modules; run pnpm --dir tools/qbank-search install");
   }
   const assetsDir = path.join(destRoot, "assets", "katex");
   const fontsDir = path.join(assetsDir, "fonts");
@@ -140,7 +140,7 @@ function buildWebSlot(): void {
   const fragmentHtml = fs.readFileSync(path.join(ROOT, "web", "fragment.html"), "utf8");
   const html = renderToolShell({
     lang: "zh-CN",
-    title: "qsearch · 自定义题库",
+    title: "qbank-search · 自定义题库",
     description:
       "纯前端 JSONL / TXT 题库检索工具，支持 ?src= 直链加载、本地拖入、离线 KaTeX 公式、Markdown 表格、图片灯箱与 Anki 导出。",
     siteTitle: "isui.ren / tool",
@@ -151,11 +151,11 @@ function buildWebSlot(): void {
     slashOwner: "tool",
     nav: [
       { label: "← Tools 索引", href: "../" },
-      { label: "qsearch · 自定义题库", href: "./", active: true },
+      { label: "qbank-search · 自定义题库", href: "./", active: true },
     ],
     breadcrumbs: [
       { label: "isui.ren / tool", href: "../" },
-      { label: "qsearch" },
+      { label: "qbank-search" },
     ],
     stylesheets: [
       "./assets/shirone-reader/shirone-reader.css",

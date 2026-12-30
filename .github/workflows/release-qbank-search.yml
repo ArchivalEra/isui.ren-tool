@@ -1,10 +1,10 @@
 # Package and publish qbank-search as a verified GitHub Release tarball.
-# Triggered independently per tool via tag: qsearch-v<version> (e.g. qsearch-v0.2.0).
-name: release-qsearch
+# Triggered independently per tool via tag: qbank-search-v<version> (e.g. qbank-search-v0.2.0).
+name: release-qbank-search
 
 on:
   push:
-    tags: ["qsearch-v*"]
+    tags: ["qbank-search-v*"]
 
 permissions:
   contents: read
@@ -36,16 +36,16 @@ jobs:
           node-version: 26
           check-latest: true
 
-      - name: Verify tag matches tools/qsearch/package.json version
+      - name: Verify tag matches tools/qbank-search/package.json version
         id: meta
         shell: bash
         run: |
           set -euo pipefail
-          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('tools/qsearch/package.json','utf8')).version")"
-          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('tools/qsearch/package.json','utf8')).name")"
-          tag_ver="${GITHUB_REF_NAME#qsearch-v}"
+          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-search/package.json','utf8')).version")"
+          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-search/package.json','utf8')).name")"
+          tag_ver="${GITHUB_REF_NAME#qbank-search-v}"
           if [ "$tag_ver" != "$pkg_ver" ]; then
-            echo "FAIL: tag ${GITHUB_REF_NAME} does not match tools/qsearch/package.json version ${pkg_ver}" >&2
+            echo "FAIL: tag ${GITHUB_REF_NAME} does not match tools/qbank-search/package.json version ${pkg_ver}" >&2
             exit 1
           fi
           slug_name="${pkg_name#@}"
@@ -66,17 +66,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm --dir tools/qsearch install --frozen-lockfile
-          pnpm --dir tools/qsearch build
-          pnpm --dir tools/qsearch test
+          pnpm --dir tools/qbank-search install --frozen-lockfile
+          pnpm --dir tools/qbank-search build
+          pnpm --dir tools/qbank-search test
           mkdir -p dist-pkg
-          pnpm --dir tools/qsearch pack --pack-destination ../../dist-pkg
+          pnpm --dir tools/qbank-search pack --pack-destination ../../dist-pkg
           test -f "dist-pkg/${{ steps.meta.outputs.tarball }}"
 
       - name: Upload tarball artifact
         uses: actions/upload-artifact@v7
         with:
-          name: qsearch-release-tarball
+          name: qbank-search-release-tarball
           path: dist-pkg/${{ steps.meta.outputs.tarball }}
           if-no-files-found: error
           retention-days: 7
@@ -92,7 +92,7 @@ jobs:
       - name: Download verified tarball
         uses: actions/download-artifact@v8
         with:
-          name: qsearch-release-tarball
+          name: qbank-search-release-tarball
           path: dist-pkg
 
       - name: Attest tarball with GitHub OIDC

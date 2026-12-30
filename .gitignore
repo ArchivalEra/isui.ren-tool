@@ -16,8 +16,8 @@
 
 # ---- workflows ----
 !/.github/workflows/pages.yml
-!/.github/workflows/qsearch-ci.yml
-!/.github/workflows/release-qsearch.yml
+!/.github/workflows/qbank-search-ci.yml
+!/.github/workflows/release-qbank-search.yml
 
 # ---- shared site assets ----
 !/src/favicon.svg
@@ -29,23 +29,23 @@
 !/scripts/test.mjs
 
 # ---- tools (flat self-contained slots; dist/ and node_modules/ stay ignored) ----
-!/tools/qsearch/LICENSE
-!/tools/qsearch/bin/qbank-search.ts
-!/tools/qsearch/package.json
-!/tools/qsearch/pnpm-lock.yaml
-!/tools/qsearch/scripts/build.ts
-!/tools/qsearch/src/format.ts
-!/tools/qsearch/src/index.ts
-!/tools/qsearch/src/normalize.ts
-!/tools/qsearch/src/parser.ts
-!/tools/qsearch/src/search.ts
-!/tools/qsearch/src/types.ts
-!/tools/qsearch/test/qbank-search.test.ts
-!/tools/qsearch/tool.json
-!/tools/qsearch/tsconfig.json
-!/tools/qsearch/web/app.js
-!/tools/qsearch/web/fragment.html
-!/tools/qsearch/web/tool.css
+!/tools/qbank-search/LICENSE
+!/tools/qbank-search/bin/qbank-search.ts
+!/tools/qbank-search/package.json
+!/tools/qbank-search/pnpm-lock.yaml
+!/tools/qbank-search/scripts/build.ts
+!/tools/qbank-search/src/format.ts
+!/tools/qbank-search/src/index.ts
+!/tools/qbank-search/src/normalize.ts
+!/tools/qbank-search/src/parser.ts
+!/tools/qbank-search/src/search.ts
+!/tools/qbank-search/src/types.ts
+!/tools/qbank-search/test/qbank-search.test.ts
+!/tools/qbank-search/tool.json
+!/tools/qbank-search/tsconfig.json
+!/tools/qbank-search/web/app.js
+!/tools/qbank-search/web/fragment.html
+!/tools/qbank-search/web/tool.css
 
 # ---- questions ----
 !/questions/01-example.md

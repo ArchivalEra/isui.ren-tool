@@ -195,24 +195,24 @@ test("buildSite isolates broken tools, preserves LKG slots, and never leaks node
   });
 });
 
-test("repository build includes shirone-reader shell and qsearch slot without cross-site nav", () => {
+test("repository build includes shirone-reader shell and qbank-search slot without cross-site nav", () => {
   withTempDir((dir) => {
     const outDir = path.join(dir, "dist");
     const res = buildSite({ outDir, generatedAt: "2026-12-29T05:00:00.000Z" });
     assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.css")));
     assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.js")));
     assert.ok(fs.existsSync(path.join(outDir, "hub.css")));
-    assert.ok(res.tools.some((t) => t.slug === "qsearch"));
-    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "index.html")));
-    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "LICENSE")));
-    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "assets", "katex", "katex.min.js")));
+    assert.ok(res.tools.some((t) => t.slug === "qbank-search"));
+    assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "index.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "LICENSE")));
+    assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "assets", "katex", "katex.min.js")));
     assert.ok(
-      fs.existsSync(path.join(outDir, "qsearch", "assets", "shirone-reader", "shirone-reader.css")),
+      fs.existsSync(path.join(outDir, "qbank-search", "assets", "shirone-reader", "shirone-reader.css")),
     );
-    assert.equal(fs.existsSync(path.join(outDir, "qsearch", "node_modules")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "qbank-search", "node_modules")), false);
 
     const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
-    assert.match(html, /href="\.\/qsearch\/"/);
+    assert.match(html, /href="\.\/qbank-search\/"/);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
 
     const emptyHtml = renderToolPage({ tools: [], generatedAt: res.generatedAt });

@@ -13,7 +13,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
-    "directory": "tools/qsearch"
+    "directory": "tools/qbank-search"
   },
   "main": "./dist-node/index.js",
   "types": "./src/index.ts",

@@ -1,17 +1,17 @@
 # Dedicated path-scoped CI for qbank-search (independent from other tools).
-name: qsearch-ci
+name: qbank-search-ci
 
 on:
   push:
     branches: [main]
     paths:
-      - "tools/qsearch/**"
-      - ".github/workflows/qsearch-ci.yml"
+      - "tools/qbank-search/**"
+      - ".github/workflows/qbank-search-ci.yml"
   pull_request:
     branches: [main]
     paths:
-      - "tools/qsearch/**"
-      - ".github/workflows/qsearch-ci.yml"
+      - "tools/qbank-search/**"
+      - ".github/workflows/qbank-search-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm --dir tools/qsearch install --frozen-lockfile
-          pnpm --dir tools/qsearch build
-          pnpm --dir tools/qsearch test
-          pnpm --dir tools/qsearch pack --dry-run
+          pnpm --dir tools/qbank-search install --frozen-lockfile
+          pnpm --dir tools/qbank-search build
+          pnpm --dir tools/qbank-search test
+          pnpm --dir tools/qbank-search pack --dry-run
