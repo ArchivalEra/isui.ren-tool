@@ -16,6 +16,8 @@ import {
   rootRelOf,
   sitePathOf,
   stampBrandIcon,
+  stampChromeButtons,
+  stampThemeBoot,
 } from "./nav-structure.mjs";
 
 export { CATEGORY_LABELS, SITE_URL, escapeHtml };
@@ -105,7 +107,7 @@ function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml, hasGroups = false 
       '<div class="drawer-header-toolbar" style="display:none">',
     );
   }
-  return stampBrandIcon(out, rootRel);
+  return stampThemeBoot(stampChromeButtons(stampBrandIcon(out, rootRel)));
 }
 
 function buildFilterScript() {

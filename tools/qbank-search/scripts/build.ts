@@ -170,9 +170,13 @@ function buildWebSlot(): void {
     ],
   });
 
+  const bootScript =
+    '<script>(function(){try{var r=document.documentElement,m=localStorage.getItem("theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");r.setAttribute("data-theme",m==="dark"?"dark":"light");var h=localStorage.getItem("theme-hue");if(h!==null&&/^\\d+$/.test(h)){r.style.setProperty("--hue",h);r.style.setProperty("--primary-h",h);}var f=localStorage.getItem("site-font-size");if(f!==null&&/^\\d+$/.test(f)){var fn=Math.max(14,Math.min(25,parseInt(f,10)));r.style.fontSize=fn+"px";r.style.setProperty("--base-font-size",fn+"px");}var w=localStorage.getItem("shirone-sidebar-width");if(w!==null&&/^\\d+$/.test(w)&&window.innerWidth>860){var wn=parseInt(w,10);if(wn>=240&&wn<=580)r.style.setProperty("--sidebar-width",wn+"px");}}catch(e){}})();</script>';
+  const withBoot = html.replace(/(<link\b[^>]*\brel="stylesheet")/i, `${bootScript}\n  $1`);
+
   fs.writeFileSync(path.join(outDir, "tool.js"), chunks.join("\n"), "utf8");
   fs.copyFileSync(path.join(ROOT, "web", "tool.css"), path.join(outDir, "tool.css"));
-  fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
+  fs.writeFileSync(path.join(outDir, "index.html"), withBoot, "utf8");
   fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(outDir, "LICENSE"));
   copyReaderAssets(outDir);
   copyKatexAssets(outDir);

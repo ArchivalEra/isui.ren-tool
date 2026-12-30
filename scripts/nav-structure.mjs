@@ -190,6 +190,39 @@ export function renderNavHtml(nodes, currentSitePath, rootRel = "./") {
 }
 
 /**
+ * Synchronous pre-paint boot script (exact S26 pattern + sidebar width).
+ * MUST sit in <head> BEFORE the first <link rel="stylesheet"> so dark mode,
+ * hue, font size, and sidebar width apply before first paint (zero FOUC flash).
+ */
+export const THEME_BOOT_SCRIPT = `<script>(function(){try{var r=document.documentElement,m=localStorage.getItem("theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");r.setAttribute("data-theme",m==="dark"?"dark":"light");var h=localStorage.getItem("theme-hue");if(h!==null&&/^\\d+$/.test(h)){r.style.setProperty("--hue",h);r.style.setProperty("--primary-h",h);}var f=localStorage.getItem("site-font-size");if(f!==null&&/^\\d+$/.test(f)){var fn=Math.max(14,Math.min(25,parseInt(f,10)));r.style.fontSize=fn+"px";r.style.setProperty("--base-font-size",fn+"px");}var w=localStorage.getItem("shirone-sidebar-width");if(w!==null&&/^\\d+$/.test(w)&&window.innerWidth>860){var wn=parseInt(w,10);if(wn>=240&&wn<=580)r.style.setProperty("--sidebar-width",wn+"px");}}catch(e){}})();</script>`;
+
+/** Insert `THEME_BOOT_SCRIPT` before the first stylesheet/style tag (or before `</head>`). */
+export function stampThemeBoot(html) {
+  if (html.includes('localStorage.getItem("theme")')) return html;
+  if (/<(?:link\b[^>]*\brel="stylesheet"|style\b)/i.test(html)) {
+    return html.replace(/(<(?:link\b[^>]*\brel="stylesheet"|style\b))/i, `${THEME_BOOT_SCRIPT}\n  $1`);
+  }
+  return html.replace(/<\/head>/i, `  ${THEME_BOOT_SCRIPT}\n</head>`);
+}
+
+/** Upgrade shirone-reader plain-text buttons (☰ / × / Aa) to S26 SVGs at build time (zero flash). */
+export function stampChromeButtons(html) {
+  let out = html.replace(
+    /<button id="drawer-toggle"[^>]*>☰<\/button>/,
+    '<button id="drawer-toggle" class="m3-icon-btn" type="button" aria-label="展开/收起侧边栏" title="展开/收起侧边栏"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>',
+  );
+  out = out.replace(
+    /<button id="drawer-collapse-btn"[^>]*>×<\/button>/,
+    '<button id="drawer-collapse-btn" class="m3-icon-btn drawer-collapse-btn" type="button" aria-label="收起侧边栏" title="收起侧边栏"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>',
+  );
+  out = out.replace(
+    /<button id="palette-toggle"[^>]*>Aa<\/button>/,
+    '<button id="palette-toggle" class="m3-icon-btn" type="button" aria-label="调色盘" title="主题与调色盘" aria-expanded="false" aria-controls="palette-popover"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></button>',
+  );
+  return out;
+}
+
+/**
  * Animated pixel brand icon beside the sidebar title (S26 pattern: 96px source shown at 48px).
  * `prefers-reduced-motion: reduce` swaps in a single still frame.
  */

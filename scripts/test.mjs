@@ -231,6 +231,15 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.match(html, /data-path="qbank-search\/"/);
     assert.match(html, /aria-label="当前路径"/);
     assert.match(html, /src="\.\/assets\/drawer-sync\.js"/);
+    assert.ok(
+      html.indexOf('localStorage.getItem("theme")') !== -1 &&
+        html.indexOf('localStorage.getItem("theme")') < html.indexOf('rel="stylesheet"'),
+      "hub must run synchronous theme boot script before first stylesheet to prevent dark-mode flash",
+    );
+    assert.match(html, /shirone-sidebar-width/);
+    assert.match(html, /id="drawer-toggle"[^>]*><svg/);
+    assert.match(html, /id="drawer-collapse-btn"[^>]*><svg/);
+    assert.match(html, /id="palette-toggle"[^>]*><svg/);
     assert.match(html, /class="sidebar-brand"><picture[^>]*><source srcset="\.\/assets\/favicon\/brand-static\.webp" media="\(prefers-reduced-motion: reduce\)">/);
     assert.match(html, /<img class="site-title-icon" src="\.\/assets\/favicon\/brand\.webp" alt="" width="48" height="48"/);
     assert.equal(html.split('class="site-title-icon"').length - 1, 1);
@@ -262,6 +271,14 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.equal(toolHtml.includes("工具目录"), false);
     assert.equal(toolHtml.includes("group:tools"), false);
     assert.match(toolHtml, /src="\.\.\/assets\/drawer-sync\.js"/);
+    assert.ok(
+      toolHtml.indexOf('localStorage.getItem("theme")') !== -1 &&
+        toolHtml.indexOf('localStorage.getItem("theme")') < toolHtml.indexOf('rel="stylesheet"'),
+      "tool page must run synchronous theme boot script before first stylesheet",
+    );
+    assert.match(toolHtml, /id="drawer-toggle"[^>]*><svg/);
+    assert.match(toolHtml, /id="drawer-collapse-btn"[^>]*><svg/);
+    assert.match(toolHtml, /id="palette-toggle"[^>]*><svg/);
     assert.match(toolHtml, /<img class="site-title-icon" src="\.\.\/assets\/favicon\/brand\.webp"/);
     assert.equal(toolHtml.split('class="site-title-icon"').length - 1, 1);
     assert.match(toolHtml, /<link rel="canonical" href="https:\/\/isui\.ren\/tool\/qbank-search\/">/);

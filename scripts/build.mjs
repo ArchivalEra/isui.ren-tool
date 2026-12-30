@@ -26,6 +26,8 @@ import {
   rootRelOf,
   sitePathOf,
   stampBrandIcon,
+  stampChromeButtons,
+  stampThemeBoot,
 } from "./nav-structure.mjs";
 import {
   STATUS_LABELS,
@@ -380,7 +382,7 @@ function stampToolPageChrome(entryPath, tool, navModel) {
       '<div class="drawer-header-toolbar" style="display:none">',
     );
   }
-  next = stampBrandIcon(next, rootRel);
+  next = stampThemeBoot(stampChromeButtons(stampBrandIcon(next, rootRel)));
   const syncTag = `<script src="${rootRel}assets/drawer-sync.js" defer></script>`;
   if (!next.includes("assets/drawer-sync.js")) {
     next = next.replace(/<\/body>/i, `  ${syncTag}\n</body>`);
