@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 import { buildSite, copyTree, discoverTools, validateToolManifest } from "./build.mjs";
 import {
   DRAWER_SYNC_JS,
-  ROOT_LABEL,
   SITE_URL,
   buildBreadcrumbs,
   buildNavModel,
@@ -245,15 +244,23 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.ok(fs.existsSync(path.join(outDir, "assets", "drawer-sync.js")));
     const navJson = JSON.parse(fs.readFileSync(path.join(outDir, "assets", "nav-structure.json"), "utf8"));
     assert.equal(navJson.v, 1);
-    assert.ok(Array.isArray(navJson.nodes) && navJson.nodes.length >= 2);
+    assert.deepEqual(navJson.nodes, [
+      { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
+    ]);
+
+    assert.match(html, /<nav class="top-bar-breadcrumbs" aria-label="当前路径"><\/nav>/);
+    assert.match(html, /<li class="drawer-nav-item" data-node-id="tool:qbank-search"><a href="\.\/qbank-search\/" data-path="qbank-search\/" class="drawer-nav-link"><span>qbank-search<\/span><\/a><\/li>/);
+    assert.equal(html.includes("工具目录"), false);
+    assert.equal(html.includes("group:tools"), false);
 
     const toolHtml = fs.readFileSync(path.join(outDir, "qbank-search", "index.html"), "utf8");
     assert.match(toolHtml, /data-root="\.\.\/"/);
     assert.match(toolHtml, /data-site-path="qbank-search\/"/);
     assert.match(toolHtml, /data-node-id="tool:qbank-search"/);
     assert.match(toolHtml, /class="drawer-nav-item active" data-node-id="tool:qbank-search"/);
-    assert.match(toolHtml, /aria-label="当前路径"/);
-    assert.match(toolHtml, /<a href="\.\.\/" data-path="">工具目录<\/a>/);
+    assert.match(toolHtml, /<nav class="top-bar-breadcrumbs" aria-label="当前路径"><span class="current-crumb" aria-current="page">qbank-search<\/span><\/nav>/);
+    assert.equal(toolHtml.includes("工具目录"), false);
+    assert.equal(toolHtml.includes("group:tools"), false);
     assert.match(toolHtml, /src="\.\.\/assets\/drawer-sync\.js"/);
     assert.match(toolHtml, /<img class="site-title-icon" src="\.\.\/assets\/favicon\/brand\.webp"/);
     assert.equal(toolHtml.split('class="site-title-icon"').length - 1, 1);
@@ -279,19 +286,23 @@ test("nav-structure keeps sidebar, breadcrumbs, and canonical URL space unified"
     [{ slug: "qbank-search", title: "QBank Search", category: "utility", entry: "index.html" }],
     "qbank-search/",
   );
+  assert.deepEqual(single.nodes, [
+    { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
+  ]);
   assert.deepEqual(single.activeIds, ["tool:qbank-search"]);
-  assert.deepEqual(single.expandedIds, ["group:tools"]);
+  assert.deepEqual(single.expandedIds, []);
 
+  assert.deepEqual(buildBreadcrumbs(single.nodes, "", "./"), []);
   const singleCrumbs = buildBreadcrumbs(single.nodes, "qbank-search/", "../");
   assert.deepEqual(
     singleCrumbs.map((c) => c.label),
-    [ROOT_LABEL, "实用", "QBank Search"],
+    ["qbank-search"],
   );
   const crumbsHtml = renderBreadcrumbsHtml(singleCrumbs);
-  assert.match(crumbsHtml, /<a href="\.\.\/" data-path="">工具目录<\/a>/);
-  assert.match(crumbsHtml, /<span class="m3-breadcrumb-plain">实用<\/span>/);
-  assert.match(crumbsHtml, /<span class="current-crumb" aria-current="page">QBank Search<\/span>/);
-  assert.equal(crumbsHtml.includes('href="#"'), false);
+  assert.equal(
+    crumbsHtml,
+    '<span class="current-crumb" aria-current="page">qbank-search</span>',
+  );
 
   const multi = buildNavModel(
     [
@@ -301,14 +312,13 @@ test("nav-structure keeps sidebar, breadcrumbs, and canonical URL space unified"
     "b/",
   );
   assert.deepEqual(multi.activeIds, ["tool:b"]);
-  assert.deepEqual(multi.expandedIds, ["cat:dev"]);
-  assert.deepEqual(collectActive(multi.nodes, ""), { activeIds: ["root"], expandedIds: [] });
+  assert.deepEqual(multi.expandedIds, []);
+  assert.deepEqual(collectActive(multi.nodes, ""), { activeIds: [], expandedIds: [] });
 
   const navHtml = renderNavHtml(multi.nodes, "b/", "../");
-  assert.match(navHtml, /data-node-id="cat:dev"/);
-  assert.match(navHtml, /class="drawer-nav-group expanded" data-node-id="cat:dev"/);
-  assert.match(navHtml, /class="drawer-nav-group collapsed" data-node-id="cat:utility"/);
+  assert.match(navHtml, /class="drawer-nav-item" data-node-id="tool:a"/);
   assert.match(navHtml, /class="drawer-nav-item active" data-node-id="tool:b"/);
+  assert.equal(navHtml.includes("cat:dev"), false);
   assert.match(DRAWER_SYNC_JS, /function collectActive\(/);
   assert.match(DRAWER_SYNC_JS, /assets\/nav-structure\.json/);
 });

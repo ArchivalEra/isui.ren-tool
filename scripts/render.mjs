@@ -7,7 +7,6 @@
 import { escapeHtml, renderToolShell } from "shirone-reader/shell";
 import {
   CATEGORY_LABELS,
-  ROOT_LABEL,
   SITE_URL,
   buildBreadcrumbs,
   buildNavModel,
@@ -91,7 +90,7 @@ function renderFooter({ includeManifest = true } = {}) {
     </p>`;
 }
 
-function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml }) {
+function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml, hasGroups = false }) {
   let out = html.replace(/<html(\s[^>]*)?>/i, (tag, attrs = "") => {
     if (/\bdata-root=/.test(attrs)) return tag;
     return `<html${attrs} data-root="${escapeHtml(rootRel)}">`;
@@ -100,6 +99,12 @@ function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml }) {
     /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
     `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
   );
+  if (!hasGroups) {
+    out = out.replace(
+      /<div class="drawer-header-toolbar">/,
+      '<div class="drawer-header-toolbar" style="display:none">',
+    );
+  }
   return stampBrandIcon(out, rootRel);
 }
 
@@ -185,8 +190,9 @@ export function renderToolPage({ tools, generatedAt }) {
   const sitePath = "";
   const rootRel = rootRelOf(sitePath);
   const navModel = buildNavModel(tools, sitePath);
-  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel, ROOT_LABEL);
+  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel);
   const navHtml = renderNavHtml(navModel.nodes, sitePath, rootRel);
+  const hasGroups = navModel.nodes.some((n) => Array.isArray(n.children) && n.children.length > 0);
 
   const readyCount = tools.filter((t) => t.status === "ready").length;
   const hasNonReady = tools.some((t) => t.status !== "ready");
@@ -282,6 +288,7 @@ export function renderToolPage({ tools, generatedAt }) {
   return stampUnifiedChrome(rawHtml, {
     rootRel,
     breadcrumbsHtml: renderBreadcrumbsHtml(breadcrumbs),
+    hasGroups,
   });
 }
 
@@ -296,8 +303,8 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
   if (css) {
     headParts.push(`<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
   }
-  const breadcrumbs = [{ label: ROOT_LABEL, href: SITE_URL, dataPath: "" }, { label: "404" }];
-  const navNodes = [{ id: "root", label: ROOT_LABEL, href: "" }];
+  const breadcrumbs = [{ label: "404" }];
+  const navNodes = [];
 
   const rawHtml = renderToolShell({
     lang: "zh-CN",

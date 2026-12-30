@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 import {
   CATEGORY_LABELS,
   DRAWER_SYNC_JS,
-  ROOT_LABEL,
   SITE_URL,
   buildBreadcrumbs,
   buildNavModel,
@@ -350,9 +349,10 @@ function stampToolPageChrome(entryPath, tool, navModel) {
 
   const sitePath = sitePathOf(tool.slug, tool.entry);
   const rootRel = rootRelOf(sitePath);
-  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel, tool.title || ROOT_LABEL);
+  const breadcrumbs = buildBreadcrumbs(navModel.nodes, sitePath, rootRel, tool.slug);
   const navHtml = renderNavHtml(navModel.nodes, sitePath, rootRel);
   const breadcrumbsHtml = renderBreadcrumbsHtml(breadcrumbs);
+  const hasGroups = navModel.nodes.some((n) => Array.isArray(n.children) && n.children.length > 0);
 
   const escRootRel = escapeHtml(rootRel);
   const escSitePath = escapeHtml(sitePath);
@@ -374,6 +374,12 @@ function stampToolPageChrome(entryPath, tool, navModel) {
     /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
     `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
   );
+  if (!hasGroups) {
+    next = next.replace(
+      /<div class="drawer-header-toolbar">/,
+      '<div class="drawer-header-toolbar" style="display:none">',
+    );
+  }
   next = stampBrandIcon(next, rootRel);
   const syncTag = `<script src="${rootRel}assets/drawer-sync.js" defer></script>`;
   if (!next.includes("assets/drawer-sync.js")) {

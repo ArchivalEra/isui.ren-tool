@@ -150,14 +150,8 @@ function buildWebSlot(): void {
     includePalette: true,
     slashOwner: "tool",
     bodyAttrs: { "data-site-path": "qbank-search/" },
-    nav: [
-      { label: "工具目录", href: "../" },
-      { label: "qbank-search · 自定义题库", href: "./", active: true },
-    ],
-    breadcrumbs: [
-      { label: "工具目录", href: "../" },
-      { label: "qbank-search · 自定义题库" },
-    ],
+    nav: [{ label: "qbank-search", href: "./", active: true }],
+    breadcrumbs: [{ label: "qbank-search" }],
     stylesheets: [
       "./assets/shirone-reader/shirone-reader.css",
       "./assets/shirone-reader/math.css",

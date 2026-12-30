@@ -80,53 +80,14 @@ export function collectActive(nodes, target) {
   return { activeIds, expandedIds };
 }
 
-/** Build the normalized site navigation tree from discovered tools. */
+/** Build the normalized flat site navigation list matching the flat `/<slug>/` URL space. */
 export function buildNavModel(tools, currentSitePath = null) {
   const safeTools = Array.isArray(tools) ? tools : [];
-  const nodes = [
-    {
-      id: "root",
-      label: ROOT_LABEL,
-      href: "",
-    },
-  ];
-
-  // Group tools by declared category only when multiple categories exist;
-  // otherwise keep a single crisp flat group under "工具列表".
-  const categories = [...new Set(safeTools.map((t) => t.category || "other"))];
-  if (safeTools.length === 0) {
-    return {
-      nodes,
-      ...(currentSitePath !== null ? collectActive(nodes, currentSitePath) : { activeIds: [], expandedIds: [] }),
-    };
-  }
-
-  if (categories.length === 1) {
-    nodes.push({
-      id: "group:tools",
-      label: CATEGORY_LABELS[categories[0]] || "工具列表",
-      href: null,
-      children: safeTools.map((t) => ({
-        id: `tool:${t.slug}`,
-        label: t.title,
-        href: sitePathOf(t.slug, t.entry),
-      })),
-    });
-  } else {
-    for (const cat of categories) {
-      const groupTools = safeTools.filter((t) => (t.category || "other") === cat);
-      nodes.push({
-        id: `cat:${cat}`,
-        label: CATEGORY_LABELS[cat] || cat,
-        href: null,
-        children: groupTools.map((t) => ({
-          id: `tool:${t.slug}`,
-          label: t.title,
-          href: sitePathOf(t.slug, t.entry),
-        })),
-      });
-    }
-  }
+  const nodes = safeTools.map((t) => ({
+    id: `tool:${t.slug}`,
+    label: t.slug,
+    href: sitePathOf(t.slug, t.entry),
+  }));
 
   const state =
     currentSitePath !== null ? collectActive(nodes, currentSitePath) : { activeIds: [], expandedIds: [] };
@@ -155,20 +116,20 @@ export function findTrail(nodes, target) {
 }
 
 /**
- * Derive breadcrumbs from the exact same normalized nav tree as the sidebar.
- * Returns `[{ label, href?, dataPath? }, ...]` (last item is current leaf).
+ * Derive breadcrumbs strictly from the URL/nav tree (1:1 with sidebar & URL).
+ * Hub root `""` returns `[]` (matching S26 root: brand header IS the root link).
+ * Tool `"qbank-search/"` returns `[{ label: "qbank-search", dataPath: "qbank-search/" }]`.
  */
 export function buildBreadcrumbs(nodes, sitePath, rootRel = "./", fallbackLabel = "") {
   const cleanTarget = String(sitePath || "");
   if (cleanTarget === "") {
-    return [{ label: ROOT_LABEL, dataPath: "" }];
+    return [];
   }
-  const crumbs = [{ label: ROOT_LABEL, href: rootRel, dataPath: "" }];
   const trail = findTrail(nodes, cleanTarget);
   if (trail.length === 0) {
-    if (fallbackLabel) crumbs.push({ label: fallbackLabel });
-    return crumbs;
+    return fallbackLabel ? [{ label: fallbackLabel }] : [];
   }
+  const crumbs = [];
   for (let i = 0; i < trail.length; i++) {
     const node = trail[i];
     const isLast = i === trail.length - 1;
@@ -361,16 +322,21 @@ function upgradeChromeIcons(rootRel) {
   var crumbs = document.querySelector(".top-bar-breadcrumbs");
   if (crumbs) crumbs.setAttribute("aria-label", "当前路径");
   syncToggleAllText();
-  var toolbar = document.querySelector(".drawer-header-toolbar");
-  if (toolbar && !toolbar.querySelector(".drawer-section-title")) {
-    var lbl = document.createElement("span");
-    lbl.className = "drawer-section-title";
-    lbl.textContent = "工具导航目录";
-    toolbar.insertBefore(lbl, toolbar.firstChild);
-  }
 }
 
 function syncToggleAllText() {
+  var toolbar = document.querySelector(".drawer-header-toolbar");
+  var groups = document.querySelectorAll(".drawer-nav-group");
+  if (toolbar) {
+    toolbar.style.display = groups.length > 0 ? "" : "none";
+  }
+  if (groups.length === 0) return;
+  if (toolbar && !toolbar.querySelector(".drawer-section-title")) {
+    var lbl = document.createElement("span");
+    lbl.className = "drawer-section-title";
+    lbl.textContent = "目录";
+    toolbar.insertBefore(lbl, toolbar.firstChild);
+  }
   var toggleAll = document.getElementById("toggle-all-text");
   if (!toggleAll) return;
   var hasExpanded = !!document.querySelector(".drawer-nav-group.expanded");
