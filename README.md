@@ -13,9 +13,9 @@
 ## 当前工具
 
 - **`qsearch`**（`tools/qsearch/`，`MPL-2.0`）：合并本地 `qsearch` TS 核心与 `S26-1_202609` 富文本/数学渲染、图片灯箱、Anki TSV 导出、多题型与精确题号检索，直接使用原生 `shirone-reader` 壳层与本地 KaTeX（仅 `.woff2` 字体），支持 `?src=<url>` 直链与 `.jsonl` / `.txt` 拖入。
-  - **包安装（`@archivalera/qsearch`，零运行时依赖）**：
+  - **包安装（`qbank-search`，零运行时依赖）**：
     ```bash
-    pnpm add @archivalera/qsearch
+    pnpm add qbank-search
     ```
   - 独立 CI：`.github/workflows/qsearch-ci.yml`（仅监听 `tools/qsearch/**`）；推送 tag `qsearch-v<version>` 会由 `.github/workflows/release-qsearch.yml` 同步发布 GitHub Release tarball + `.sha256` + OIDC 构建证明。
 

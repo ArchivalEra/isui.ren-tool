@@ -1,4 +1,4 @@
-# Dedicated path-scoped CI for @archivalera/qsearch (independent from other tools).
+# Dedicated path-scoped CI for qbank-search (independent from other tools).
 name: qsearch-ci
 
 on:

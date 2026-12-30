@@ -1,5 +1,5 @@
 {
-  "name": "@archivalera/qsearch",
+  "name": "qbank-search",
   "version": "0.2.0",
   "description": "Zero-runtime-dependency JSONL/TXT question-bank parser, search engine, CLI, and rich-text offline web UI.",
   "type": "module",

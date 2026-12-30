@@ -1,4 +1,4 @@
-# Package and publish @archivalera/qsearch as a verified GitHub Release tarball.
+# Package and publish qbank-search as a verified GitHub Release tarball.
 # Triggered independently per tool via tag: qsearch-v<version> (e.g. qsearch-v0.2.0).
 name: release-qsearch
 
@@ -62,7 +62,7 @@ jobs:
           python zreflect/trust.py --verify-seal
           pnpm gates
 
-      - name: Install, build, test, and pack @archivalera/qsearch
+      - name: Install, build, test, and pack qbank-search
         shell: bash
         run: |
           set -euo pipefail
@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd dist-pkg && sha256sum "${TARBALL}" > "${TARBALL}.sha256")
-          notes="$(printf 'Install via pnpm:\n\n```bash\npnpm add @archivalera/qsearch@%s\n# or from GitHub Release tarball:\npnpm add https://github.com/%s/releases/download/%s/%s\n```\n' "${{ needs.verify.outputs.version }}" "${GH_REPO}" "${GITHUB_REF_NAME}" "${TARBALL}")"
+          notes="$(printf 'Install via pnpm:\n\n```bash\npnpm add qbank-search@%s\n# or from GitHub Release tarball:\npnpm add https://github.com/%s/releases/download/%s/%s\n```\n' "${{ needs.verify.outputs.version }}" "${GH_REPO}" "${GITHUB_REF_NAME}" "${TARBALL}")"
           gh release create "${GITHUB_REF_NAME}" \
             "dist-pkg/${TARBALL}" \
             "dist-pkg/${TARBALL}.sha256" \
