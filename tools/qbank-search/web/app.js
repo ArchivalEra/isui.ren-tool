@@ -869,9 +869,27 @@ function buildStrengthLabel(match                 )         {
   return `匹配 ${match.strength}%`;
 }
 
+function isBankLinkUrl(raw) {
+  const s = String(raw ?? "").trim();
+  return /^https?:\/\//i.test(s) && /\.(?:jsonl|jsonl\.txt|txt)(?:[?#]|$)/i.test(s) && isSafeBankUrl(s);
+}
+
 function buildCopyActions(item                  )                 {
   const actions = document.createElement("div");
   actions.className = "card-actions";
+
+  const bankUrl = typeof item.answer === "string" ? item.answer.trim() : "";
+  if (isBankLinkUrl(bankUrl)) {
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className = "btn btn-sm btn-primary";
+    loadBtn.textContent = "打开此题库";
+    loadBtn.setAttribute("aria-label", `打开题库，${item.question}`);
+    loadBtn.addEventListener("click", () => {
+      void loadBankFromUrl(bankUrl, item.question);
+    });
+    actions.appendChild(loadBtn);
+  }
 
   const copyAnsBtn = document.createElement("button");
   copyAnsBtn.type = "button";
@@ -1766,7 +1784,7 @@ function syncSrcQueryParam(rawUrl) {
   }
 }
 
-async function loadBankFromUrl(rawUrl) {
+async function loadBankFromUrl(rawUrl, customTitle = "") {
   const trimmed = String(rawUrl ?? "").trim();
   if (!trimmed) return;
   if (!isSafeBankUrl(trimmed)) {
@@ -1774,24 +1792,26 @@ async function loadBankFromUrl(rawUrl) {
     return;
   }
   const token = ++activeFetchToken;
-  const label = bankNameFromUrl(trimmed);
+  const label = customTitle || bankNameFromUrl(trimmed);
   els.subtitle.textContent = `正在加载「${label}」…`;
   try {
     const resp = await globalThis.fetch(trimmed);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const rawText = await resp.text();
     if (token !== activeFetchToken) return;
+    const isCatalog = trimmed === ACTIVE_CATALOG_URL;
     const items = loadBankText(rawText, {
       bankName: label,
-      bankNote: `远程题库：${trimmed}`,
+      bankNote: isCatalog ? `订阅目录（${itemsCountNote(rawText)}）· 点击卡片「打开此题库」切换` : `远程题库：${trimmed}`,
       isBuiltin: false,
       activeBuiltinId: "",
-      downloadName: `${label}.jsonl`,
+      downloadName: `${bankNameFromUrl(trimmed)}.jsonl`,
     });
-    syncSrcQueryParam(trimmed);
+    if (catalogBtn) catalogBtn.hidden = isCatalog;
+    syncSrcQueryParam(isCatalog ? "" : trimmed);
     const urlInput = document.getElementById("bank-url-input");
-    if (urlInput) urlInput.value = trimmed;
-    showToast(`已载入「${label}」（${items.length} 题）`);
+    if (urlInput) urlInput.value = isCatalog ? "" : trimmed;
+    showToast(`已载入「${label}」（${items.length} 条）`);
   } catch (err) {
     if (token !== activeFetchToken) return;
     renderHeader();
@@ -1799,8 +1819,21 @@ async function loadBankFromUrl(rawUrl) {
   }
 }
 
+function itemsCountNote(rawText) {
+  return `${String(rawText ?? "").split(/\r?\n/).filter((l) => l.trim()).length} 条`;
+}
+
 const urlForm = document.getElementById("url-load-form");
 const urlInput = document.getElementById("bank-url-input");
+const catalogBtn = document.getElementById("catalog-btn");
+let ACTIVE_CATALOG_URL = "./subscription.jsonl";
+
+if (catalogBtn) {
+  catalogBtn.addEventListener("click", () => {
+    void loadBankFromUrl(ACTIVE_CATALOG_URL, "订阅目录");
+  });
+}
+
 if (urlForm && urlInput) {
   urlForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1808,13 +1841,23 @@ if (urlForm && urlInput) {
   });
 }
 
-if (typeof window !== "undefined" && window.location?.search) {
+if (typeof window !== "undefined") {
   try {
-    const initialSrc = new URLSearchParams(window.location.search).get("src");
-    if (initialSrc) {
-      if (urlInput) urlInput.value = initialSrc;
-      void loadBankFromUrl(initialSrc);
-    }
+    const params = new URLSearchParams(window.location?.search || "");
+    const initialSrc = params.get("src");
+    const initialSub = params.get("sub");
+    const initialQ = params.get("q") || "";
+    ACTIVE_CATALOG_URL = initialSub && isSafeBankUrl(initialSub) ? initialSub : "./subscription.jsonl";
+    const targetUrl = initialSrc || ACTIVE_CATALOG_URL;
+    const targetTitle = initialSrc ? "" : "订阅目录";
+    if (initialSrc && urlInput) urlInput.value = initialSrc;
+    void loadBankFromUrl(targetUrl, targetTitle).then(() => {
+      if (initialQ) {
+        els.query.value = initialQ;
+        els.clearBtn.hidden = false;
+        runSearch();
+      }
+    });
   } catch {
     // ignore invalid query string
   }

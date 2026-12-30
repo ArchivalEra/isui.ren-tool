@@ -12,6 +12,7 @@
  */
 
 export const SITE_URL = "https://isui.ren/tool/";
+export const SITE_TITLE = "isui.ren工具库";
 export const ROOT_LABEL = "工具目录";
 
 export const CATEGORY_LABELS = {

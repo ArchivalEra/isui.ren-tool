@@ -164,6 +164,11 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
   const katexCss = fs.readFileSync(path.join(distDir, "assets/katex/katex.min.css"), "utf8");
 
   assert.ok(fs.existsSync(path.join(distDir, "LICENSE")));
+  assert.ok(fs.existsSync(path.join(distDir, "subscription.jsonl")));
+  assert.match(html, /id="catalog-btn"/);
+  assert.match(js, /isBankLinkUrl/);
+  assert.match(js, /打开此题库/);
+  assert.match(js, /subscription\.jsonl/);
   assert.ok(fs.existsSync(path.join(distDir, "assets/shirone-reader/shirone-reader.css")));
   assert.ok(fs.existsSync(path.join(distDir, "assets/shirone-reader/math.css")));
   assert.ok(fs.existsSync(path.join(distDir, "assets/shirone-reader/shirone-reader.js")));
@@ -191,4 +196,33 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
 
   assert.match(css, /\[data-theme="dark"\] \.shirone-tool-qsearch/);
   assert.match(css, /qbank-lightbox/);
+});
+
+test("subscription.jsonl reuses standard qbank-search JSONL schema (zero custom fields) and searches via searchBank", () => {
+  const subPath = path.join(ROOT, "subscription.jsonl");
+  const raw = fs.readFileSync(subPath, "utf8");
+  const { items } = parseBankJsonl(raw);
+  assert.equal(items.length, 11);
+  assert.ok(Buffer.byteLength(raw, "utf8") < 6000, "subscription.jsonl must stay links-only, zero bank data");
+  for (const item of items) {
+    assert.equal(typeof item.answer, "string");
+    assert.match(item.answer, /^https:\/\/isui\.ren\/repo\/S26-1_202609\/machine\/banks\/.+\.jsonl\.txt$/);
+  }
+
+  const circuitRes = searchBank(items, "电路 备考", { mode: "all" });
+  assert.equal(circuitRes.results[0]?.item.id, "circuit-theory");
+  assert.equal(circuitRes.results[0]?.matchKind, "field-segments");
+  assert.equal(
+    searchBank(items, "engineering-math", { mode: "all" }).results[0]?.item.id,
+    "engineering-math",
+  );
+  assert.deepEqual(
+    searchBank(items, "劳动", { mode: "all" }).results.map((r) => r.item.id),
+    ["labor"],
+  );
+  assert.equal(searchBank(items, "不存在的课程", { mode: "all" }).results.length, 0);
+
+  // CLI itself can query subscription.jsonl directly with zero extra code.
+  const cliOut = runCli(["--bank", subPath, "--ids", "电路", "备考"]);
+  assert.equal(cliOut.trim().split("\n")[0], "circuit-theory");
 });

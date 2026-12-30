@@ -10,6 +10,7 @@ import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToolShell } from "shirone-reader/shell";
+import { parseBankJsonl } from "../src/parser.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -143,7 +144,7 @@ function buildWebSlot(): void {
     title: "qbank-search · 自定义题库",
     description:
       "纯前端 JSONL / TXT 题库检索工具，支持 ?src= 直链加载、本地拖入、离线 KaTeX 公式、Markdown 表格、图片灯箱与 Anki 导出。",
-    siteTitle: "isui.ren / tool",
+    siteTitle: "isui.ren工具库",
     siteHomeHref: "../",
     staleCheck: false,
     includeStaleIndicator: false,
@@ -178,6 +179,10 @@ function buildWebSlot(): void {
   fs.copyFileSync(path.join(ROOT, "web", "tool.css"), path.join(outDir, "tool.css"));
   fs.writeFileSync(path.join(outDir, "index.html"), withBoot, "utf8");
   fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(outDir, "LICENSE"));
+  const subPath = path.join(ROOT, "subscription.jsonl");
+  const subRaw = fs.existsSync(subPath) ? fs.readFileSync(subPath, "utf8") : "";
+  parseBankJsonl(subRaw);
+  fs.writeFileSync(path.join(outDir, "subscription.jsonl"), subRaw, "utf8");
   copyReaderAssets(outDir);
   copyKatexAssets(outDir);
 }

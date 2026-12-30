@@ -1046,6 +1046,16 @@
   outline-offset: 2px;
 }
 
+.btn-primary {
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
 .qsearch-foot {
   display: flex;
   flex-wrap: wrap;

@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import {
   CATEGORY_LABELS,
   DRAWER_SYNC_JS,
+  SITE_TITLE,
   SITE_URL,
   buildBreadcrumbs,
   buildNavModel,
@@ -382,6 +383,14 @@ function stampToolPageChrome(entryPath, tool, navModel) {
       '<div class="drawer-header-toolbar" style="display:none">',
     );
   }
+  next = next.replace(
+    /<span class="sidebar-brand-text">[\s\S]*?<\/span>/i,
+    `<span class="sidebar-brand-text">${escapeHtml(SITE_TITLE)}</span>`,
+  );
+  next = next.replace(
+    /(<a\b[^>]*\bclass="top-bar-mobile-title"[^>]*>)[\s\S]*?(<\/a>)/i,
+    `$1${escapeHtml(SITE_TITLE)}$2`,
+  );
   next = stampThemeBoot(stampChromeButtons(stampBrandIcon(next, rootRel)));
   const syncTag = `<script src="${rootRel}assets/drawer-sync.js" defer></script>`;
   if (!next.includes("assets/drawer-sync.js")) {
@@ -618,9 +627,16 @@ export function buildSite({
       ? `data:image/svg+xml,${encodeURIComponent(fs.readFileSync(faviconPath, "utf8").trim())}`
       : "";
 
+    const readmePath = path.join(REPO_ROOT, "README.md");
+    const readme = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, "utf8") : "";
+    const rootLicensePath = path.join(REPO_ROOT, "LICENSE");
+    if (fs.existsSync(rootLicensePath)) {
+      fs.copyFileSync(rootLicensePath, path.join(stageDir, "LICENSE"));
+    }
+
     fs.writeFileSync(
       path.join(stageDir, "index.html"),
-      renderToolPage({ tools: listedTools, generatedAt }),
+      renderToolPage({ tools: listedTools, generatedAt, readme }),
       "utf8",
     );
     fs.writeFileSync(

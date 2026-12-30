@@ -22,7 +22,7 @@ import {
   rootRelOf,
   sitePathOf,
 } from "./nav-structure.mjs";
-import { escapeHtml, renderNotFoundPage, renderToolPage } from "./render.mjs";
+import { SITE_TITLE, escapeHtml, renderMarkdown, renderNotFoundPage, renderToolPage } from "./render.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -197,13 +197,15 @@ test("buildSite isolates broken tools, preserves LKG slots, and never leaks node
     assert.match(html, /data-slash-owner="tool"/);
     assert.match(html, /data-stale-check="off"/);
     assert.match(html, /palette-toggle/);
-    assert.match(html, /Good &lt;Tool&gt;/);
+    assert.match(html, /href="\.\/good\/"/);
+    assert.match(html, /架构原则/);
     assert.equal(html.includes("Good <Tool>"), false);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
 
     const manifest = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"));
     assert.deepEqual(manifest.degraded, ["flaky"]);
     assert.equal(manifest.count, 2);
+    assert.ok(manifest.tools.some((t) => t.title === "Good <Tool>"));
   });
 });
 
@@ -224,6 +226,8 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.equal(fs.existsSync(path.join(outDir, "qbank-search", "node_modules")), false);
 
     const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.match(html, new RegExp(`<title>${SITE_TITLE}</title>`));
+    assert.match(html, new RegExp(`<span class="sidebar-brand-text">${SITE_TITLE}</span>`));
     assert.match(html, /href="\.\/qbank-search\/"/);
     assert.match(html, /data-root="\.\/"/);
     assert.match(html, /data-site-path=""/);
@@ -282,6 +286,12 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.match(toolHtml, /<img class="site-title-icon" src="\.\.\/assets\/favicon\/brand\.webp"/);
     assert.equal(toolHtml.split('class="site-title-icon"').length - 1, 1);
     assert.match(toolHtml, /<link rel="canonical" href="https:\/\/isui\.ren\/tool\/qbank-search\/">/);
+    assert.match(toolHtml, new RegExp(`<span class="sidebar-brand-text">${SITE_TITLE}</span>`));
+    assert.ok(fs.existsSync(path.join(outDir, "LICENSE")));
+    assert.match(html, /href="LICENSE"/);
+    assert.match(html, /架构原则/);
+    assert.match(renderMarkdown("<script>bad</script>\n\n[x](javascript:alert(1))"), /&lt;script&gt;/);
+    assert.equal(renderMarkdown("[x](javascript:alert(1))").includes("javascript:"), false);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(toolHtml), false);
 
     const emptyHtml = renderToolPage({ tools: [], generatedAt: res.generatedAt });

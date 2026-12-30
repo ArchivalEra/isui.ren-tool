@@ -7,6 +7,7 @@
 import { escapeHtml, renderToolShell } from "shirone-reader/shell";
 import {
   CATEGORY_LABELS,
+  SITE_TITLE,
   SITE_URL,
   buildBreadcrumbs,
   buildNavModel,
@@ -20,7 +21,7 @@ import {
   stampThemeBoot,
 } from "./nav-structure.mjs";
 
-export { CATEGORY_LABELS, SITE_URL, escapeHtml };
+export { CATEGORY_LABELS, SITE_TITLE, SITE_URL, escapeHtml };
 
 export const STATUS_LABELS = {
   ready: "ready",
@@ -36,45 +37,158 @@ export function formatUtcTimestamp(iso) {
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-function renderCard(tool, index) {
-  const sitePath = sitePathOf(tool.slug, tool.entry);
-  const href = `./${sitePath}`;
-  const idx = String(index + 1).padStart(2, "0");
-  const statusLabel = STATUS_LABELS[tool.status] || tool.status;
-  const catLabel = CATEGORY_LABELS[tool.category] || tool.category;
-  const route = `/tool/${sitePath}`;
-  const searchHaystack = [
-    tool.slug,
-    tool.title,
-    tool.summary,
-    catLabel,
-    statusLabel,
-    ...(tool.tags || []),
-    ...(tool.keywords || []),
-  ]
-    .join(" ")
-    .toLowerCase();
+function safeHref(raw) {
+  const trimmed = String(raw || "").trim();
+  if (/^(?:javascript|vbscript|data):/i.test(trimmed)) return "#";
+  return escapeHtml(trimmed);
+}
 
-  return `<a class="hub-card-link" href="${escapeHtml(href)}" data-path="${escapeHtml(
-    sitePath,
-  )}" data-category="${escapeHtml(tool.category)}" data-status="${escapeHtml(
-    tool.status,
-  )}" data-search="${escapeHtml(searchHaystack)}">
-    <article class="hub-card">
-      <div class="hub-card-head">
-        <span>${idx} · ${escapeHtml(catLabel)}</span>
-        <span class="hub-state${tool.status === "ready" ? " is-ready" : ""}">${escapeHtml(
-          statusLabel,
-        )}</span>
-      </div>
-      <h2>${escapeHtml(tool.title)}</h2>
-      <p>${escapeHtml(tool.summary)}</p>
-      <footer>
-        <span>${escapeHtml(route)}</span>
-        <span class="hub-arrow" aria-hidden="true">→</span>
-      </footer>
-    </article>
-  </a>`;
+function renderInline(raw) {
+  const tokens = [];
+  const stash = (html) => {
+    const key = `\u0000T${tokens.length}\u0000`;
+    tokens.push(html);
+    return key;
+  };
+  let s = String(raw ?? "");
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => stash(`<code>${escapeHtml(code)}</code>`));
+  s = escapeHtml(s);
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => `<a href="${safeHref(href)}">${label}</a>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  return s.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+}
+
+function slugify(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^\w\u4e00-\u9fa5-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function renderCodeBlock(lang, lines) {
+  const code = escapeHtml(lines.join("\n"));
+  const cls = lang ? ` class="language-${escapeHtml(lang)}"` : "";
+  const label = lang ? `<span class="code-lang">${escapeHtml(lang)}</span>` : "";
+  return `<div class="code-fence-wrapper"><div class="code-fence-header">${label}<button class="copy-btn" type="button">复制</button></div><pre><code${cls}>${code}</code></pre></div>`;
+}
+
+/** Minimal zero-dependency Markdown renderer (headings, quotes, nested lists, fenced code, inline). */
+export function renderMarkdown(markdown) {
+  const lines = String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    const fence = /^```([^\s`]*)\s*$/.exec(line);
+    if (fence) {
+      const lang = fence[1];
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^```\s*$/.test(lines[i])) {
+        buf.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      out.push(renderCodeBlock(lang, buf));
+      continue;
+    }
+
+    const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      const id = slugify(heading[2]);
+      const idAttr = id ? ` id="${escapeHtml(id)}"` : "";
+      out.push(`<h${level}${idAttr}>${renderInline(heading[2])}</h${level}>`);
+      i++;
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        buf.push(lines[i].replace(/^>\s?/, ""));
+        i++;
+      }
+      out.push(`<blockquote>${renderMarkdown(buf.join("\n"))}</blockquote>`);
+      continue;
+    }
+
+    if (/^(\s*)[-*]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && lines[i].trim()) {
+        const liMatch = /^(\s*)[-*]\s+(.*)$/.exec(lines[i]);
+        if (liMatch) {
+          const indent = liMatch[1].length;
+          items.push({ indent, blocks: [liMatch[2]] });
+          i++;
+          continue;
+        }
+        const fenceInList = /^(\s*)```([^\s`]*)\s*$/.exec(lines[i]);
+        if (fenceInList && items.length > 0) {
+          const lang = fenceInList[2];
+          const buf = [];
+          i++;
+          while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+            buf.push(lines[i].replace(new RegExp(`^ {0,${fenceInList[1].length}}`), ""));
+            i++;
+          }
+          if (i < lines.length) i++;
+          items[items.length - 1].blocks.push(renderCodeBlock(lang, buf));
+          continue;
+        }
+        break;
+      }
+      let html = "<ul>";
+      let prevIndent = items[0].indent;
+      for (let k = 0; k < items.length; k++) {
+        const item = items[k];
+        if (item.indent > prevIndent) {
+          html += "<ul>";
+        } else if (item.indent < prevIndent) {
+          html += "</li></ul></li>";
+        } else if (k > 0) {
+          html += "</li>";
+        }
+        const body = renderInline(item.blocks[0]) + item.blocks.slice(1).join("");
+        html += `<li>${body}`;
+        prevIndent = item.indent;
+      }
+      while (prevIndent > items[0].indent) {
+        html += "</li></ul>";
+        prevIndent -= 2;
+      }
+      html += "</li></ul>";
+      out.push(html);
+      continue;
+    }
+
+    if (/^---+\s*$/.test(line)) {
+      out.push("<hr>");
+      i++;
+      continue;
+    }
+
+    const p = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(?:#{1,6}\s|```|>\s?|[-*]\s+|---+\s*$)/.test(lines[i])
+    ) {
+      p.push(lines[i].trim());
+      i++;
+    }
+    out.push(`<p>${renderInline(p.join(" "))}</p>`);
+  }
+
+  return out.join("\n");
 }
 
 function renderFooter({ includeManifest = true } = {}) {
@@ -110,85 +224,7 @@ function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml, hasGroups = false 
   return stampThemeBoot(stampChromeButtons(stampBrandIcon(out, rootRel)));
 }
 
-function buildFilterScript() {
-  return `<script>
-  (function () {
-    var activeCat = "all";
-    var cards = Array.prototype.slice.call(document.querySelectorAll(".hub-card-link"));
-    var chips = Array.prototype.slice.call(document.querySelectorAll(".hub-chip"));
-    var searchInput = document.getElementById("tool-search");
-    var readyOnly = document.getElementById("ready-only");
-    var emptyState = document.getElementById("empty-state");
-    var resultStatus = document.getElementById("result-status");
-    var announceTimer = null;
-
-    function updateAnnouncement(visible) {
-      if (!resultStatus) return;
-      if (announceTimer) window.clearTimeout(announceTimer);
-      announceTimer = window.setTimeout(function () {
-        resultStatus.textContent = visible === cards.length
-          ? cards.length + " 个工具"
-          : "显示 " + visible + " / " + cards.length + " 个工具";
-      }, 120);
-    }
-
-    function applyFilters() {
-      var q = ((searchInput && searchInput.value) || "").trim().toLowerCase();
-      var onlyReady = Boolean(readyOnly && readyOnly.checked);
-      var visible = 0;
-
-      for (var i = 0; i < cards.length; i++) {
-        var card = cards[i];
-        var catOk = activeCat === "all" || card.getAttribute("data-category") === activeCat;
-        var statusOk = !onlyReady || card.getAttribute("data-status") === "ready";
-        var hay = card.getAttribute("data-search") || "";
-        var qOk = !q || hay.indexOf(q) !== -1;
-        var show = catOk && statusOk && qOk;
-        card.hidden = !show;
-        if (show) visible++;
-      }
-      if (emptyState) emptyState.hidden = visible > 0;
-      updateAnnouncement(visible);
-    }
-
-    for (var j = 0; j < chips.length; j++) {
-      chips[j].addEventListener("click", function () {
-        activeCat = this.getAttribute("data-cat") || "all";
-        for (var k = 0; k < chips.length; k++) {
-          chips[k].setAttribute("aria-pressed", chips[k] === this ? "true" : "false");
-        }
-        applyFilters();
-      });
-    }
-
-    if (searchInput) {
-      searchInput.addEventListener("input", applyFilters);
-      searchInput.addEventListener("keydown", function (ev) {
-        if (ev.isComposing) return;
-        if (ev.key === "Escape") {
-          if (searchInput.value) {
-            searchInput.value = "";
-            applyFilters();
-          } else {
-            searchInput.blur();
-          }
-        }
-      });
-      document.addEventListener("keydown", function (ev) {
-        if (ev.isComposing) return;
-        var tag = ((ev.target && ev.target.tagName) || "").toLowerCase();
-        if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && tag !== "input" && tag !== "textarea") {
-          ev.preventDefault();
-          searchInput.focus();
-        }
-      });
-    }
-    if (readyOnly) readyOnly.addEventListener("change", applyFilters);
-  })();
-  </script>`;
-}
-
-export function renderToolPage({ tools, generatedAt }) {
+export function renderToolPage({ tools, generatedAt, readme = "" }) {
   const sitePath = "";
   const rootRel = rootRelOf(sitePath);
   const navModel = buildNavModel(tools, sitePath);
@@ -196,80 +232,25 @@ export function renderToolPage({ tools, generatedAt }) {
   const navHtml = renderNavHtml(navModel.nodes, sitePath, rootRel);
   const hasGroups = navModel.nodes.some((n) => Array.isArray(n.children) && n.children.length > 0);
 
-  const readyCount = tools.filter((t) => t.status === "ready").length;
-  const hasNonReady = tools.some((t) => t.status !== "ready");
-  const categories = ["all", ...new Set(tools.map((t) => t.category))];
-  const counts = new Map([["all", tools.length]]);
-  for (const tool of tools) {
-    counts.set(tool.category, (counts.get(tool.category) ?? 0) + 1);
-  }
-
-  const updatedLabel = formatUtcTimestamp(generatedAt);
-  const statusSummary =
-    tools.length > 0 ? `${readyCount}/${tools.length} ready · ${updatedLabel}` : `0 tools · ${updatedLabel}`;
-
-  const chipsHtml = categories
-    .map((key) => {
-      const label = CATEGORY_LABELS[key] || key;
-      const count = counts.get(key) ?? 0;
-      const pressed = key === "all" ? "true" : "false";
-      return `<button type="button" class="hub-chip" data-cat="${escapeHtml(
-        key,
-      )}" aria-pressed="${pressed}">${escapeHtml(label)} (${count})</button>`;
-    })
-    .join("");
-
-  const bodySection =
-    tools.length > 0
-      ? `<section class="hub-controls" aria-label="工具筛选">
-        <div class="hub-search-wrap">
-          <label for="tool-search" class="sr-only">筛选工具</label>
-          <input
-            id="tool-search"
-            class="hub-search-input"
-            type="search"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="搜索工具名、slug 或标签..."
-          />
-          <span class="hub-kbd" aria-hidden="true">/</span>
-        </div>
-        <div class="hub-filter-row">
-          <div class="hub-chips" role="group" aria-label="按分类筛选">${chipsHtml}</div>
-          ${
-            hasNonReady
-              ? `<label class="hub-toggle" for="ready-only">
-            <input id="ready-only" type="checkbox" />
-            <span>仅看 ready</span>
-          </label>`
-              : ""
-          }
-        </div>
-      </section>
-      <p id="result-status" class="hub-result-meta" aria-live="polite">${tools.length} 个工具</p>
-      <div class="hub-grid" id="tool-grid">${tools.map(renderCard).join("\n")}</div>
-      <div id="empty-state" class="hub-empty-state" hidden>没有匹配当前条件的工具。</div>`
+  const contentHtml = readme.trim()
+    ? renderMarkdown(readme)
+    : tools.length > 0
+      ? `<h1>${escapeHtml(SITE_TITLE)}</h1>\n<ul>${tools
+          .map(
+            (t) =>
+              `<li><a href="./${escapeHtml(sitePathOf(t.slug, t.entry))}">${escapeHtml(t.slug)}</a> — ${escapeHtml(t.summary)}</li>`,
+          )
+          .join("\n")}</ul>`
       : `<section class="hub-empty-panel">
         <h2>工具目录为空</h2>
         <p>在仓库 <code>tools/&lt;slug&gt;/</code> 下添加 <code>tool.json</code> 与入口文件，推送 <code>main</code> 后自动发布。</p>
       </section>`;
 
-  const contentHtml = `<div class="tool-hub">
-    <div class="hub-header">
-      <div>
-        <h1 id="main-heading" tabindex="-1">Tools</h1>
-        <p class="hub-subtitle">They always work.</p>
-      </div>
-      <span class="hub-status-pill">${escapeHtml(statusSummary)}</span>
-    </div>
-    ${bodySection}
-  </div>`;
-
   const rawHtml = renderToolShell({
     lang: "zh-CN",
-    title: "Tools · isui.ren/tool",
-    description: "They always work. 静态自托管工具索引。",
-    siteTitle: "isui.ren / tool",
+    title: SITE_TITLE,
+    description: "They always work. 自托管静态工具集合。",
+    siteTitle: SITE_TITLE,
     siteHomeHref: rootRel,
     staleCheck: false,
     includeStaleIndicator: false,
@@ -284,7 +265,6 @@ export function renderToolPage({ tools, generatedAt }) {
     footerHtml: renderFooter({ includeManifest: true }),
     data: [{ id: "tool-manifest-meta", value: { schema: 1, generatedAt, count: tools.length, siteUrl: SITE_URL } }],
     scripts: [`${rootRel}assets/shirone-reader/shirone-reader.js`, `${rootRel}assets/drawer-sync.js`],
-    bodyHtml: tools.length > 0 ? buildFilterScript() : "",
   });
 
   return stampUnifiedChrome(rawHtml, {
@@ -310,8 +290,8 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
 
   const rawHtml = renderToolShell({
     lang: "zh-CN",
-    title: "404 · isui.ren/tool",
-    siteTitle: "isui.ren / tool",
+    title: `404 · ${SITE_TITLE}`,
+    siteTitle: SITE_TITLE,
     siteHomeHref: SITE_URL,
     staleCheck: false,
     includeStaleIndicator: false,

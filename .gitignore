@@ -43,6 +43,7 @@
 !/tools/qbank-search/src/parser.ts
 !/tools/qbank-search/src/search.ts
 !/tools/qbank-search/src/types.ts
+!/tools/qbank-search/subscription.jsonl
 !/tools/qbank-search/test/qbank-search.test.ts
 !/tools/qbank-search/tool.json
 !/tools/qbank-search/tsconfig.json
