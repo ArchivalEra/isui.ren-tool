@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +71,21 @@ def _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=()):
     stats["ok"] += 1
 
 
-def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=(), *, dedup_cache=None):
+def _run_steps_cached(steps, *, seconds, steps_file, dedup_cache):
+    max_depth = knobs.positive_int("REFLECT_MAX_DEPTH", default=steps_mod.MAX_DEPTH)[0]
+    return steps_mod.run_steps_diag(
+        steps,
+        timeout=seconds,
+        cwd=knobs.repo(),
+        root=knobs.repo(),
+        tool_root=knobs.tool_repo(),
+        steps_file=steps_file,
+        dedup=dedup_cache,
+        max_depth=max_depth,
+    )
+
+
+def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=(), *, dedup_cache, diags):
     steps_file = knobs.get("REFLECT_STEPS")
     shape_errs = steps_mod.step_shape_problems(steps, root=knobs.repo(), steps_file=steps_file)
     display = doc.format_steps_display(steps) if not shape_errs else str(steps)[:60]
@@ -82,15 +97,10 @@ def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=(), *,
     if runner is not None:
         rc, stdout = runner(display)
     else:
-        rc, stdout = steps_mod.run_steps_serial(
-            steps,
-            timeout=seconds,
-            cwd=knobs.repo(),
-            root=knobs.repo(),
-            tool_root=knobs.tool_repo(),
-            steps_file=steps_file,
-            dedup=dedup_cache,
+        rc, stdout, step_diags = _run_steps_cached(
+            steps, seconds=seconds, steps_file=steps_file, dedup_cache=dedup_cache,
         )
+        diags.extend(step_diags)
     if rc is None:
         out.append(M("replay.timeout", key=k, seconds=seconds, command=display))
         return
@@ -102,7 +112,7 @@ def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=(), *,
     _judge_ok(k, entry, display, stdout, out, stats, rule_keys=rule_keys)
 
 
-def _replay_one(k, entry, seconds, out, stats, rule_keys=(), *, raw_runner=None, dedup_cache=None):
+def _replay_one(k, entry, seconds, out, stats, rule_keys=(), *, raw_runner=None, dedup_cache, diags):
     if entry.get("replay") is False:
         out.append(M("replay.skip_is_gone", key=k))
         return
@@ -115,67 +125,84 @@ def _replay_one(k, entry, seconds, out, stats, rule_keys=(), *, raw_runner=None,
         return
     _replay_steps(
         k, entry, entry.get("steps"), raw_runner, seconds, out, stats,
-        rule_keys=rule_keys, dedup_cache=dedup_cache,
+        rule_keys=rule_keys, dedup_cache=dedup_cache, diags=diags,
     )
+
+
+def _entry_flag_error(k, entry) -> i18n.Message | None:
+    if "parallel" in entry:
+        return M("replay.command_failed", key=k, return_code=2,
+                 command="parallel", detail=quote("use continue"))
+    if "continue" in entry and not isinstance(entry.get("continue"), bool):
+        return M("replay.command_failed", key=k, return_code=2,
+                 command="continue", detail=quote(repr(entry.get("continue"))[:60]))
+    return None
 
 
 def _run_entry_replay(k, entry, run, seconds, rule_keys, runner_is_mock, dedup_cache):
     probs: list[i18n.Message] = []
+    diags: list[str] = []
     st = {"ok": 0, "attempts": 0, "ran": 0}
     if not isinstance(entry, dict):
         probs.append(M("replay.command_failed", key=k, return_code=2,
                        command="entry", detail=quote(repr(entry)[:60])))
-        return probs, st
-    if "parallel" in entry and not isinstance(entry.get("parallel"), bool):
-        probs.append(M("replay.command_failed", key=k, return_code=2,
-                       command="parallel", detail=quote(repr(entry.get("parallel"))[:60])))
-        return probs, st
+        return probs, st, diags
+    flag_err = _entry_flag_error(k, entry)
+    if flag_err is not None:
+        probs.append(flag_err)
+        return probs, st, diags
     _replay_one(k, entry, seconds, probs, st, rule_keys=rule_keys,
                 raw_runner=(run if runner_is_mock else None),
-                dedup_cache=dedup_cache)
-    return probs, st
+                dedup_cache=dedup_cache, diags=diags)
+    return probs, st, diags
 
 
-def _entry_par_of(item):
+def _entry_continue_of(item) -> bool:
     entry = item[1]
-    if isinstance(entry, dict) and isinstance(entry.get("parallel"), bool):
-        return entry["parallel"]
-    return None
+    if isinstance(entry, dict) and isinstance(entry.get("continue"), bool):
+        return bool(entry["continue"])
+    return False
 
 
 def _dedup_runner(fn):
-    seen: dict[str, tuple[int | None, str]] = {}
+    flight = steps_mod.SingleFlight()
 
-    def _run(cmd):
-        if cmd not in seen:
-            seen[cmd] = fn(cmd)
-        return seen[cmd]
+    def _run(cmd: str) -> tuple[int | None, str]:
+        def _call() -> tuple[int | None, str, list[str]]:
+            f_rc, f_out = fn(cmd)
+            return f_rc, f_out, []
+
+        rc, out, _d = flight.run(cmd, _call)
+        return rc, out
 
     return _run
 
 
-def _replay_body(f, rule_keys, run, *, runner_is_mock=False, default_parallel=None):
+def _replay_body(f, rule_keys, run, *, runner_is_mock=False):
     stats: dict[str, Any] = {
         "ok": 0, "attempts": 0, "ran": 0, "problems": [],
     }
     out: list[i18n.Message] = []
+    all_diags: list[str] = []
     seconds = knobs.positive_number("REFLECT_REPLAY_TIMEOUT")[0]
-    base_par = (False if runner_is_mock else knobs.parallel_default()) if default_parallel is None else default_parallel
-    dedup_cache: dict[str, tuple[int | None, str]] = {}
+    dedup_cache = steps_mod.SingleFlight()
     items = [(k, f[k]) for k in sorted(f)]
     results = steps_mod.run_owners(
         items,
         lambda it: _run_entry_replay(
             it[0], it[1], run, seconds, rule_keys, runner_is_mock, dedup_cache,
         ),
-        parallel_of=_entry_par_of,
-        default_parallel=base_par,
+        continue_of=_entry_continue_of,
     )
-    for probs, st in results:
+    for probs, st, diags in results:
+        all_diags.extend(diags)
         out.extend(probs)
         stats["ok"] += st["ok"]
         stats["attempts"] += st["attempts"]
         stats["ran"] += st["ran"]
+    if all_diags:
+        sys.stderr.write("".join(f"{d}\n" for d in all_diags))
+        sys.stderr.flush()
     if stats["attempts"] and stats["ran"] == 0:
         out.append(M("replay.none_ran", attempts=stats["attempts"]))
     stats["problems"] = out
@@ -186,9 +213,10 @@ def replay_all(ledger, runner=None, *, include_principles=False):
     """Replay ledger entries and optionally active rules via unified owner pool."""
     f, rule_keys = ledger_mod.facts_with_principles(ledger, include_principles=include_principles)
     if runner is None:
-        depth, too_deep = steps_mod.check_replay_depth()
+        max_depth = knobs.positive_int("REFLECT_MAX_DEPTH", default=steps_mod.MAX_DEPTH)[0]
+        depth, too_deep = steps_mod.check_replay_depth(limit=max_depth)
         if too_deep:
-            return {"problems": [M("replay.too_deep", depth=depth, limit=steps_mod.MAX_DEPTH)],
+            return {"problems": [M("replay.too_deep", depth=depth, limit=max_depth)],
                     "ok": 0, "attempts": 0, "ran": 0}
     if not f:
         return {"problems": [M("replay.empty_ledger")],
@@ -231,9 +259,63 @@ def _selftest_principles_loaded_once():
           patch.object(trust, "check_knobs_anchor", return_value=[]),
           patch.object(os.path, "exists", return_value=True),
           patch.object(ledger_mod, "load_or_fatal", return_value={"facts": {}}),
-          patch.object(steps_mod, "run_steps_serial", return_value=(0, "measured")) as run_serial):
-        ok = run([]) == 0 and load.call_count == 1 and run_serial.call_count == 1
-        return ok and isinstance(run_serial.call_args.kwargs.get("dedup"), dict)
+          patch.object(steps_mod, "run_steps_diag", return_value=(0, "measured", [])) as run_diag):
+        return run([]) == 0 and load.call_count == 1 and run_diag.call_count == 1
+
+
+def _selftest_both_flags_and_single_flight():
+    led = {"facts": {"a": {"value": 1, "continue": True, "parallel": False, "steps": [{"argv": ["x"]}]}}}
+    if [p.code for p in replay_all(led, runner=lambda _c: (0, "1"))["problems"]] != ["replay.command_failed"]:
+        return False
+    calls: list[str] = []
+    started = threading.Event()
+    release = threading.Event()
+    lock = threading.Lock()
+
+    def slow_fn(cmd: str) -> tuple[int | None, str]:
+        with lock:
+            calls.append(cmd)
+        started.set()
+        release.wait(timeout=5)
+        return (0, "1")
+
+    conc_led = {"facts": {
+        "a": {"value": 1, "continue": True, "steps": [{"argv": ["same"]}]},
+        "b": {"value": 1, "continue": True, "steps": [{"argv": ["same"]}]},
+        "c": {"value": 1, "steps": [{"argv": ["same"]}]},
+    }}
+    result: list[dict[str, Any]] = []
+    th = threading.Thread(target=lambda: result.append(replay_all(conc_led, runner=slow_fn)))
+    th.start()
+    started.wait(timeout=5)
+    release.set()
+    th.join(timeout=5)
+    return bool(result) and result[0]["ok"] == 3 and not result[0]["problems"] and calls == ["same"]
+
+
+def _selftest_diag_buffered_in_order():
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    from unittest.mock import patch  # noqa: PLC0415
+
+    second_entered = threading.Event()
+
+    def fake_diag(steps, **_kw):
+        tok = steps[0]["argv"][0]
+        if tok == "first":
+            second_entered.wait(timeout=2)
+            return (0, "1", ["d1!=0"])
+        second_entered.set()
+        return (0, "1", ["d2!=0"])
+
+    led = {"facts": {
+        "a": {"value": 1, "continue": True, "steps": [{"argv": ["first"]}]},
+        "b": {"value": 1, "continue": True, "steps": [{"argv": ["second"]}]},
+    }}
+    err_buf = io.StringIO()
+    with patch.object(steps_mod, "run_steps_diag", fake_diag), contextlib.redirect_stderr(err_buf):
+        res = replay_all(led)
+    return res["ok"] == 2 and not res["problems"] and err_buf.getvalue() == "d1!=0\nd2!=0\n"
 
 
 def _selftest_ledger_extracted_once():
@@ -287,6 +369,8 @@ def _cases():
          lambda: replay_all(led, runner=lambda c: (0, "12\n"))["problems"] == []),
         ("replay.deduplicates_identical_cmds",
          lambda: replay_all(dup_led, runner=trace_run)["problems"] == [] and len(seen) == 1),
+        ("★ replay.both_flags_and_single_flight", _selftest_both_flags_and_single_flight),
+        ("★ replay.diag_buffered_in_order", _selftest_diag_buffered_in_order),
         ("★ replay.mismatch_repair_hint",
          lambda: [p.code for p in replay_all(led, runner=lambda c: (0, "13"))["problems"]]
          == ["replay.mismatch"] and hint_has(lambda c: (0, "13"), "accept-changes", "facts.py")),

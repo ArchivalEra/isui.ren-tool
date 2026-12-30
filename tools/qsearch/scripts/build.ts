@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+/**
+ * Zero-bundler TypeScript build for @isui/qsearch.
+ * Uses shirone-reader/shell (renderToolShell) directly and copies shirone-reader + KaTeX (.woff2)
+ * locally so the built tool slot stays 100% standalone and offline-ready.
+ */
+
+import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { renderToolShell } from "shirone-reader/shell";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+function stripTs(code: string): string {
+  return stripTypeScriptTypes(code, { mode: "strip" });
+}
+
+function rewriteTsImportsForNode(js: string, isBin = false): string {
+  return js.replace(
+    /(\bfrom\s+["'])(\.\.?\/[^"']+)\.ts(["'])/g,
+    (_, pre: string, spec: string, post: string) => {
+      const rewritten = isBin ? spec.replace(/^\.\.\/src\//, "./") : spec;
+      return `${pre}${rewritten}.js${post}`;
+    },
+  );
+}
+
+function stripModuleSyntaxForBrowser(js: string): string {
+  const lines = js.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  let skipImport = false;
+  let skipExportBlock = false;
+
+  for (const line of lines) {
+    if (skipImport) {
+      if (/from\s+["'][^"']+["']\s*;?\s*$/.test(line)) skipImport = false;
+      continue;
+    }
+    if (skipExportBlock) {
+      if (/\}\s*(?:from\s+["'][^"']+["'])?\s*;?\s*$/.test(line)) skipExportBlock = false;
+      continue;
+    }
+    if (/^\s*import\s+(?:type\s+)?["'][^"']+["']\s*;?\s*$/.test(line)) continue;
+    if (/^\s*import\s+/.test(line)) {
+      if (!/from\s+["'][^"']+["']\s*;?\s*$/.test(line)) skipImport = true;
+      continue;
+    }
+    if (/^\s*export\s*\{/.test(line)) {
+      if (!/\}\s*(?:from\s+["'][^"']+["'])?\s*;?\s*$/.test(line)) skipExportBlock = true;
+      continue;
+    }
+    if (/^\s*export\s+default\s+/.test(line)) {
+      out.push(line.replace(/^(\s*)export\s+default\s+/, "$1"));
+      continue;
+    }
+    out.push(
+      line.replace(/^(\s*)export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/, "$1"),
+    );
+  }
+  return out.join("\n");
+}
+
+function buildNodePackage(): void {
+  const outDir = path.join(ROOT, "dist-node");
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const srcFiles = ["normalize.ts", "parser.ts", "search.ts", "format.ts", "index.ts"];
+  for (const file of srcFiles) {
+    const raw = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
+    const js = rewriteTsImportsForNode(stripTs(raw), false);
+    fs.writeFileSync(path.join(outDir, file.replace(/\.ts$/, ".js")), js, "utf8");
+  }
+
+  const cliRaw = fs.readFileSync(path.join(ROOT, "bin", "qbank-search.ts"), "utf8");
+  const cliJs = rewriteTsImportsForNode(stripTs(cliRaw), true);
+  const cliOut = path.join(outDir, "qbank-search.js");
+  fs.writeFileSync(cliOut, cliJs, "utf8");
+  fs.chmodSync(cliOut, 0o755);
+}
+
+function copyReaderAssets(destRoot: string): void {
+  const pkgDir = path.join(ROOT, "node_modules", "shirone-reader");
+  if (!fs.existsSync(pkgDir)) {
+    throw new Error("shirone-reader not found in tools/qsearch/node_modules; run pnpm --dir tools/qsearch install");
+  }
+  const dest = path.join(destRoot, "assets", "shirone-reader");
+  fs.mkdirSync(dest, { recursive: true });
+  for (const rel of ["src/shirone-reader.css", "src/math.css", "src/shirone-reader.js", "LICENSE"]) {
+    fs.copyFileSync(path.join(pkgDir, rel), path.join(dest, path.basename(rel)));
+  }
+}
+
+function copyKatexAssets(destRoot: string): void {
+  const katexDist = path.join(ROOT, "node_modules", "katex", "dist");
+  if (!fs.existsSync(katexDist)) {
+    throw new Error("katex not found in tools/qsearch/node_modules; run pnpm --dir tools/qsearch install");
+  }
+  const assetsDir = path.join(destRoot, "assets", "katex");
+  const fontsDir = path.join(assetsDir, "fonts");
+  fs.mkdirSync(fontsDir, { recursive: true });
+
+  fs.copyFileSync(path.join(katexDist, "katex.min.js"), path.join(assetsDir, "katex.min.js"));
+
+  const cssRaw = fs.readFileSync(path.join(katexDist, "katex.min.css"), "utf8");
+  const cssWoff2Only = cssRaw.replace(/src:([^;}]+)/g, (_m, srcList: string) => {
+    const woff2 = srcList
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.includes(".woff2"));
+    return woff2.length > 0 ? `src:${woff2.join(",")}` : `src:${srcList}`;
+  });
+  fs.writeFileSync(path.join(assetsDir, "katex.min.css"), cssWoff2Only, "utf8");
+
+  const srcFonts = path.join(katexDist, "fonts");
+  for (const name of fs.readdirSync(srcFonts)) {
+    if (name.endsWith(".woff2")) {
+      fs.copyFileSync(path.join(srcFonts, name), path.join(fontsDir, name));
+    }
+  }
+}
+
+function buildWebSlot(): void {
+  const outDir = path.join(ROOT, "dist");
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const chunks: string[] = ['(() => {\n"use strict";'];
+  for (const file of ["normalize.ts", "parser.ts", "search.ts"]) {
+    const raw = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
+    chunks.push(`/* --- src/${file} --- */\n${stripModuleSyntaxForBrowser(stripTs(raw))}`);
+  }
+  const appRaw = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
+  chunks.push(appRaw);
+  chunks.push("})();\n");
+
+  const fragmentHtml = fs.readFileSync(path.join(ROOT, "web", "fragment.html"), "utf8");
+  const html = renderToolShell({
+    lang: "zh-CN",
+    title: "qsearch · 自定义题库",
+    description:
+      "纯前端 JSONL / TXT 题库检索工具，支持 ?src= 直链加载、本地拖入、离线 KaTeX 公式、Markdown 表格、图片灯箱与 Anki 导出。",
+    siteTitle: "isui.ren / tool",
+    siteHomeHref: "../",
+    staleCheck: false,
+    includeStaleIndicator: false,
+    includePalette: true,
+    slashOwner: "tool",
+    nav: [
+      { label: "← Tools 索引", href: "../" },
+      { label: "qsearch · 自定义题库", href: "./", active: true },
+    ],
+    breadcrumbs: [
+      { label: "isui.ren / tool", href: "../" },
+      { label: "qsearch" },
+    ],
+    stylesheets: [
+      "./assets/shirone-reader/shirone-reader.css",
+      "./assets/shirone-reader/math.css",
+      "./assets/katex/katex.min.css",
+      "./tool.css",
+    ],
+    headHtml: '<meta name="color-scheme" content="light dark">\n  <link rel="icon" href="../favicon.svg" type="image/svg+xml">',
+    contentHtml: fragmentHtml,
+    footerHtml:
+      '<div class="qsearch-foot"><span>MPL-2.0</span><span aria-hidden="true">·</span><a href="./LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a><span aria-hidden="true">·</span><span>shirone-reader (MIT)</span><span aria-hidden="true">·</span><span>local-only parsing</span></div>',
+    scripts: [
+      "./assets/shirone-reader/shirone-reader.js",
+      "./assets/katex/katex.min.js",
+      "./tool.js",
+    ],
+  });
+
+  fs.writeFileSync(path.join(outDir, "tool.js"), chunks.join("\n"), "utf8");
+  fs.copyFileSync(path.join(ROOT, "web", "tool.css"), path.join(outDir, "tool.css"));
+  fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
+  fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(outDir, "LICENSE"));
+  copyReaderAssets(outDir);
+  copyKatexAssets(outDir);
+}
+
+buildNodePackage();
+buildWebSlot();
+console.log("Built @isui/qsearch -> dist-node/ and dist/");

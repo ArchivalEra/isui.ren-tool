@@ -10,8 +10,40 @@
 !/LICENSE
 !/README.md
 !/knobs.json
-!/ruff.toml
+!/package.json
+!/pnpm-lock.yaml
 !/secrets.json
+
+# ---- workflows ----
+!/.github/workflows/pages.yml
+
+# ---- shared site assets ----
+!/src/favicon.svg
+!/src/hub.css
+
+# ---- static builder & tests ----
+!/scripts/build.mjs
+!/scripts/render.mjs
+!/scripts/test.mjs
+
+# ---- tools (flat self-contained slots; dist/ and node_modules/ stay ignored) ----
+!/tools/qsearch/LICENSE
+!/tools/qsearch/bin/qbank-search.ts
+!/tools/qsearch/package.json
+!/tools/qsearch/pnpm-lock.yaml
+!/tools/qsearch/scripts/build.ts
+!/tools/qsearch/src/format.ts
+!/tools/qsearch/src/index.ts
+!/tools/qsearch/src/normalize.ts
+!/tools/qsearch/src/parser.ts
+!/tools/qsearch/src/search.ts
+!/tools/qsearch/src/types.ts
+!/tools/qsearch/test/qbank-search.test.ts
+!/tools/qsearch/tool.json
+!/tools/qsearch/tsconfig.json
+!/tools/qsearch/web/app.js
+!/tools/qsearch/web/fragment.html
+!/tools/qsearch/web/tool.css
 
 # ---- questions ----
 !/questions/01-example.md
@@ -21,6 +53,7 @@
 !/reflect-local/check_links.py
 !/reflect-local/check_whitelist.py
 !/reflect-local/hook.py
+!/reflect-local/ruff.toml
 
 # ---- Einfacht sealed core ----
 !/zreflect/SEAL.json

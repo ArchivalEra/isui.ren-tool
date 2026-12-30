@@ -21,6 +21,7 @@ ROOTS = frozenset({
     "docs",
     "src",
     "scripts",
+    "tools",
     "skills",
     "assets",
     ".github",

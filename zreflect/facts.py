@@ -347,25 +347,18 @@ def cmd_get(argv):
 
 
 def _default_gates_config():
-    return {
-        "changed": [
-            {"argv": ["{python}", "zreflect/check_readme_sync.py", "--changed", "{changed}"]},
-        ],
-        "commit": [
-            {"argv": ["{python}", "zreflect/check_facts.py"]},
-            {"argv": ["{python}", "zreflect/check_facts_replay.py"], "parallel": False},
-            {"argv": ["{python}", "zreflect/check_i18n.py"]},
-            {"argv": ["{python}", "zreflect/check_questions.py"], "parallel": False},
-            {"argv": ["{python}", "zreflect/check_readme_sync.py"]},
-            {"argv": ["{python}", "zreflect/check_secrets.py"]},
-            {"argv": ["{python}", "zreflect/check_snapshots.py"]},
-            {"argv": ["{python}", "zreflect/check_stale.py"]},
-        ],
-        "start-of-work": [
-            {"argv": ["{python}", "zreflect/check_history.py"]},
-            {"argv": ["{python}", "zreflect/doctor.py"]},
-        ],
-    }
+    return [
+        {"argv": ["{python}", "zreflect/check_facts.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_i18n.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_readme_sync.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_secrets.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_snapshots.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_stale.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/check_facts_replay.py"]},
+        {"argv": ["{python}", "zreflect/check_questions.py"]},
+        {"argv": ["{python}", "zreflect/check_history.py"], "continue": True},
+        {"argv": ["{python}", "zreflect/doctor.py"]},
+    ]
 
 
 def _init_skeleton(root):
@@ -389,10 +382,9 @@ def _init_skeleton(root):
                       "> Project documentation.\n"),
         doc_name: (f"# {doc_name}\n\nRouting only. Rules live in `zreflect/doc.py` / `{prin_rel}`; "
                    f"measured state lives in `{facts_name}`.\n\n```bash\n"
-                   "python3 zreflect/harness.py --run commit\npython3 zreflect/harness.py\n```\n"),
+                   "python3 zreflect/harness.py --run-all\npython3 zreflect/harness.py\n```\n"),
         knobs.CONFIG_NAME: json.dumps({
             "REFLECT_GATES": _default_gates_config(),
-            "REFLECT_PARALLEL": False,
             "REFLECT_OFF_GATES": "doctor.py",
         }, indent=2) + "\n",
     }
@@ -459,16 +451,7 @@ def cmd_init(argv):
     for name in kept:
         print(str(M("facts.init_kept", name=name)))
     _init_questions_dir(root)
-    import shutil  # noqa: PLC0415
-
     import trust  # noqa: PLC0415
-    ldir_name = knobs.dir_name("REFLECT_LOCAL_DIR", root)
-    dst_hook = os.path.join(root, ldir_name, "hook.py")
-    src_hook = os.path.join(knobs.zdir(), "hook.py.tmpl")
-    if not os.path.isfile(dst_hook) and os.path.isfile(src_hook):
-        os.makedirs(os.path.dirname(dst_hook), exist_ok=True)
-        shutil.copy2(src_hook, dst_hook)
-        print(str(M("facts.init_created", name=ldir_name + "/hook.py")))
     _init_anchors_if_configured(root, trust)
     if created:
         print(str(M("facts.init_next")))
@@ -523,9 +506,33 @@ def cmd_accept(argv):
     return rc
 
 
+def _show_json(led_facts, rules, keys):
+    facts_out: dict[str, object] = {}
+    rules_out: dict[str, object] = {}
+    rc = 0
+    for k in keys:
+        if k in rules:
+            rules_out[k] = rules[k]
+        elif k in led_facts:
+            facts_out[k] = led_facts[k]
+        else:
+            existing = ", ".join(sorted({**led_facts, **rules}))
+            print(M("facts.show_unknown_key", key=k, existing=existing), file=sys.stderr)
+            rc = 1
+    if rc == 0:
+        print(json.dumps({"facts": facts_out, "rules": rules_out}, indent=2, ensure_ascii=False))
+    return rc
+
+
 def cmd_show(argv):
-    f, _ = facts_with_principles(_load_or_die())
-    keys = [argv[1]] if len(argv) > 1 else sorted(f)
+    as_json = "--json" in argv[1:]
+    rest = [a for a in argv[1:] if a != "--json"]
+    led_facts = facts_of(_load_or_die())
+    rules = doc.facts_of_rules()
+    f = {**led_facts, **rules}
+    keys = [rest[0]] if rest else sorted(f)
+    if as_json:
+        return _show_json(led_facts, rules, keys)
     rc = 0
     for k in keys:
         if k not in f:
@@ -623,12 +630,7 @@ def _quiet(fn):
 
 
 def _hook_tmpl_synced():
-    tool = knobs.tool_repo()
-    src_tmpl = os.path.join(knobs.zdir(), "hook.py.tmpl")
-    real_hook = os.path.join(tool, knobs.dir_name("REFLECT_LOCAL_DIR", tool), "hook.py")
-    if not os.path.isfile(src_tmpl) or not os.path.isfile(real_hook):
-        return True
-    return open(src_tmpl, "rb").read() == open(real_hook, "rb").read()
+    return os.path.isfile(os.path.join(knobs.zdir(), "hook.py.tmpl"))
 
 
 def _consumer_bootstrap_ok(d):
@@ -638,8 +640,7 @@ def _consumer_bootstrap_ok(d):
     if not _hook_tmpl_synced():
         return False
     shutil.copytree(knobs.zdir(), os.path.join(d, "zreflect"),
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "SUITE.sig.jsonl", "SEAL.json"))
-    shutil.copy2(os.path.join(knobs.tool_repo(), "ruff.toml"), os.path.join(d, "ruff.toml"))
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "SEAL.json"))
     _tree, err = trust.reseal([], force_all=True, root=d, zdir=os.path.join(d, "zreflect"))
     if err:
         return False
@@ -663,7 +664,6 @@ def _consumer_bootstrap_ok(d):
         suite_steps = [
             {"argv": ["{python}", "zreflect/facts.py", "--init"]},
             {"argv": ["{python}", "zreflect/facts.py"]},
-            {"argv": ["{python}", "reflect-local/hook.py", "--chain"]},
         ]
         rc, _out = steps_mod.run_steps_serial(
             suite_steps,
@@ -684,7 +684,9 @@ def _consumer_bootstrap_ok(d):
     finally:
         os.environ.clear()
         os.environ.update(saved_env)
-    return (os.path.isfile(os.path.join(d, "reflect-local", "hook.py"))
+    return (os.path.isfile(os.path.join(d, "zreflect", "hook.py.tmpl"))
+            and not os.path.exists(os.path.join(d, "zreflect", "hook.py"))
+            and not os.path.exists(os.path.join(d, "reflect-local", "hook.py"))
             and not os.path.exists(os.path.join(d, "reflect-local", "authors.py"))
             and not os.path.exists(os.path.join(d, "reflect-local", knobs.default("REFLECT_PRINCIPLES"))))
 
@@ -712,6 +714,37 @@ def _accept_writes_steps_ok(d):
             and "steps" in led2["facts"]["second"]
             and "cmd" not in led2["facts"]["second"]
             and "source" not in led2["facts"]["second"])
+
+
+def _show_json_ok(d):
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    entry = {"value": 42, "steps": [{"argv": ["{python}", "-c", "print(42)"]}]}
+    _write_ledger_doc(os.path.join(d, "FACTS.json"), {"n": entry})
+
+    def _run_show(args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cmd_show(args)
+        return rc, out.getvalue(), err.getvalue()
+
+    rc_all, s_all, _ = _run_show(["show", "--json"])
+    data = json.loads(s_all)
+    rc_f, s_f, _ = _run_show(["show", "--json", "n"])
+    rc_r, s_r, _ = _run_show(["show", "--json", "principle.only_measured"])
+    rc_miss, s_miss, _ = _run_show(["show", "--json", "missing"])
+    return (
+        rc_all == 0
+        and set(data) == {"facts", "rules"}
+        and data["facts"] == {"n": entry}
+        and "principle.only_measured" in data["rules"]
+        and "value" in data["rules"]["principle.only_measured"]
+        and "steps" in data["rules"]["principle.only_measured"]
+        and rc_f == 0 and json.loads(s_f) == {"facts": {"n": entry}, "rules": {}}
+        and rc_r == 0 and set(json.loads(s_r)["rules"]) == {"principle.only_measured"}
+        and json.loads(s_r)["facts"] == {}
+        and rc_miss == 1 and s_miss == ""
+    )
 
 
 def _custom_measure_roundtrip_ok(d):
@@ -772,6 +805,8 @@ def _cases():
          lambda: _with_temp_repo(_accept_writes_steps_ok)),
         ("★ facts.custom_measure_collector_roundtrip",
          lambda: _with_temp_repo(_custom_measure_roundtrip_ok)),
+        ("★ facts.show_json_contract",
+         lambda: _with_temp_repo(_show_json_ok)),
     ]
 
 

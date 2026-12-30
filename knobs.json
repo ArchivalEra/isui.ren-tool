@@ -1,101 +1,82 @@
 {
-  "REFLECT_GATES": {
-    "changed": [
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_readme_sync.py",
-          "--changed",
-          "{changed}"
-        ]
-      }
-    ],
-    "commit": [
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_facts.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_facts_replay.py"
-        ],
-        "parallel": false
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_i18n.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_questions.py"
-        ],
-        "parallel": false
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_readme_sync.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_secrets.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_snapshots.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_stale.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "reflect-local/check_whitelist.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "reflect-local/check_doc_paths.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "reflect-local/check_links.py"
-        ]
-      }
-    ],
-    "start-of-work": [
-      {
-        "argv": [
-          "{python}",
-          "zreflect/check_history.py"
-        ]
-      },
-      {
-        "argv": [
-          "{python}",
-          "zreflect/doctor.py"
-        ]
-      }
-    ]
-  },
+  "REFLECT_GATES": [
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_facts.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_i18n.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_readme_sync.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_secrets.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_snapshots.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_stale.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "reflect-local/check_whitelist.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "reflect-local/check_doc_paths.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "reflect-local/check_links.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_facts_replay.py"
+      ]
+    },
+    {
+      "argv": [
+        "{python}",
+        "zreflect/check_questions.py"
+      ]
+    }
+  ],
   "REFLECT_LANG": "zh",
   "REFLECT_OFF_GATES": "doctor.py",
-  "REFLECT_PARALLEL": false
+  "REFLECT_RUFF": "reflect-local/ruff.toml"
 }

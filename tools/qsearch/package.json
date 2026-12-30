@@ -1,0 +1,46 @@
+{
+  "name": "@isui/qsearch",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Zero-runtime-backend JSONL/TXT question-bank parser, search engine, CLI, and rich-text offline web UI.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "main": "./dist-node/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist-node/index.js"
+    },
+    "./normalize": {
+      "types": "./src/normalize.ts",
+      "import": "./dist-node/normalize.js"
+    },
+    "./parser": {
+      "types": "./src/parser.ts",
+      "import": "./dist-node/parser.js"
+    },
+    "./search": {
+      "types": "./src/search.ts",
+      "import": "./dist-node/search.js"
+    },
+    "./format": {
+      "types": "./src/format.ts",
+      "import": "./dist-node/format.js"
+    }
+  },
+  "bin": {
+    "qbank-search": "./dist-node/qbank-search.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "test": "node --test test/qbank-search.test.ts"
+  },
+  "dependencies": {
+    "katex": "^0.16.22",
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}

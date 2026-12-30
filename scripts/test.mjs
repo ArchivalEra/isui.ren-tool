@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+/**
+ * Self-contained node:test suite for scripts/build.mjs and scripts/render.mjs.
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildSite, copyTree, discoverTools, validateToolManifest } from "./build.mjs";
+import { escapeHtml, renderNotFoundPage, renderToolPage } from "./render.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function withTempDir(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "isui-tool-test-"));
+  try {
+    return fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function writeFile(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content, "utf8");
+}
+
+test("escapeHtml neutralizes HTML special characters", () => {
+  assert.equal(
+    escapeHtml(`<script>alert("x"&'y')</script>`),
+    "&lt;script&gt;alert(&quot;x&quot;&amp;&#39;y&#39;)&lt;/script&gt;",
+  );
+});
+
+test("validateToolManifest enforces publishDir, entry safety, license LICENSE file, and argv arrays", () => {
+  withTempDir((dir) => {
+    const toolDir = path.join(dir, "unit-conv");
+    writeFile(path.join(toolDir, "dist", "index.html"), "<h1>ok</h1>");
+    writeFile(path.join(toolDir, "LICENSE"), "MPL-2.0");
+
+    const valid = validateToolManifest(
+      {
+        title: "Unit Converter",
+        summary: "Quick conversions.",
+        category: "utility",
+        status: "ready",
+        publishDir: "dist",
+        license: "MPL-2.0",
+        build: ["pnpm", "build"],
+        test: ["pnpm", "test"],
+        tags: ["math", "offline"],
+        updated: "2026-12-29",
+        featured: true,
+      },
+      "unit-conv",
+      toolDir,
+    );
+    assert.equal(valid.slug, "unit-conv");
+    assert.equal(valid.publishDir, "dist");
+    assert.equal(valid.license, "MPL-2.0");
+    assert.deepEqual(valid.build, ["pnpm", "build"]);
+
+    assert.throws(() => validateToolManifest({ title: "x", summary: "y" }, "Bad_Slug", toolDir));
+    assert.throws(() =>
+      validateToolManifest({ title: "x", summary: "y", publishDir: "../out" }, "unit-conv", toolDir),
+    );
+    assert.throws(() =>
+      validateToolManifest({ title: "x", summary: "y", entry: "../evil.html" }, "unit-conv", toolDir),
+    );
+    assert.throws(() =>
+      validateToolManifest(
+        { title: "x", summary: "y", publishDir: "dist", build: "pnpm build" },
+        "unit-conv",
+        toolDir,
+      ),
+    );
+
+    const noLicDir = path.join(dir, "no-lic");
+    writeFile(path.join(noLicDir, "index.html"), "ok");
+    assert.throws(() =>
+      validateToolManifest({ title: "x", summary: "y", license: "MIT" }, "no-lic", noLicDir),
+    );
+  });
+});
+
+test("copyTree applies skipNames and skipDirs recursively", () => {
+  withTempDir((dir) => {
+    const src = path.join(dir, "src");
+    const dest = path.join(dir, "dest");
+    writeFile(path.join(src, "index.html"), "ok");
+    writeFile(path.join(src, "sub", "tool.json"), "{}");
+    writeFile(path.join(src, "sub", "keep.js"), "1");
+    writeFile(path.join(src, "node_modules", "pkg", "index.js"), "secret");
+    copyTree(src, dest, {
+      skipNames: new Set(["tool.json"]),
+      skipDirs: new Set(["node_modules"]),
+    });
+    assert.ok(fs.existsSync(path.join(dest, "index.html")));
+    assert.ok(fs.existsSync(path.join(dest, "sub", "keep.js")));
+    assert.equal(fs.existsSync(path.join(dest, "sub", "tool.json")), false);
+    assert.equal(fs.existsSync(path.join(dest, "node_modules")), false);
+  });
+});
+
+test("discoverTools ignores dot/underscore dirs and respects allowPartial", () => {
+  withTempDir((dir) => {
+    writeFile(path.join(dir, "_template", "tool.json"), "{}");
+    writeFile(path.join(dir, "broken", "tool.json"), "{bad");
+    writeFile(
+      path.join(dir, "alpha", "tool.json"),
+      JSON.stringify({ title: "Alpha", summary: "ok", category: "utility", status: "ready" }),
+    );
+    writeFile(path.join(dir, "alpha", "index.html"), "alpha");
+
+    assert.throws(() => discoverTools(dir));
+    const partial = discoverTools(dir, { allowPartial: true });
+    assert.deepEqual(
+      partial.tools.map((t) => t.slug),
+      ["alpha"],
+    );
+    assert.equal(partial.errors.length, 1);
+    assert.equal(partial.errors[0].slug, "broken");
+  });
+});
+
+test("buildSite isolates broken tools, preserves LKG slots, and never leaks node_modules/src", () => {
+  withTempDir((dir) => {
+    const toolsDir = path.join(dir, "tools");
+    const lkgDir = path.join(dir, "lkg");
+    const outDir = path.join(dir, "dist");
+
+    writeFile(
+      path.join(toolsDir, "good", "tool.json"),
+      JSON.stringify({
+        title: "Good <Tool>",
+        summary: "Uses publishDir.",
+        publishDir: "dist",
+        category: "dev",
+        status: "ready",
+      }),
+    );
+    writeFile(path.join(toolsDir, "good", "dist", "index.html"), "<!doctype html><title>good</title>");
+    writeFile(path.join(toolsDir, "good", "src", "secret.ts"), "source");
+    writeFile(path.join(toolsDir, "good", "node_modules", "x", "index.js"), "dep");
+
+    writeFile(path.join(toolsDir, "flaky", "tool.json"), "{not json");
+    writeFile(
+      path.join(lkgDir, "manifest.json"),
+      JSON.stringify({
+        tools: [
+          {
+            slug: "flaky",
+            title: "Flaky",
+            summary: "Preserved from LKG",
+            category: "utility",
+            status: "ready",
+            entry: "index.html",
+            license: "AGPL-3.0-only",
+          },
+        ],
+      }),
+    );
+    writeFile(path.join(lkgDir, "flaky", "index.html"), "lkg-ok");
+
+    const res = buildSite({
+      toolsDir,
+      srcDir: path.join(REPO_ROOT, "src"),
+      lkgDir,
+      outDir,
+      allowPartial: true,
+      generatedAt: "2026-12-29T05:00:00.000Z",
+    });
+
+    assert.equal(res.errors.length, 1);
+    assert.equal(res.errors[0].slug, "flaky");
+    assert.ok(fs.existsSync(path.join(outDir, "good", "index.html")));
+    assert.equal(fs.existsSync(path.join(outDir, "good", "src")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "good", "node_modules")), false);
+    assert.ok(fs.existsSync(path.join(outDir, "flaky", "index.html")));
+
+    const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.match(html, /data-slash-owner="tool"/);
+    assert.match(html, /data-stale-check="off"/);
+    assert.match(html, /palette-toggle/);
+    assert.match(html, /Good &lt;Tool&gt;/);
+    assert.equal(html.includes("Good <Tool>"), false);
+    assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"));
+    assert.deepEqual(manifest.degraded, ["flaky"]);
+    assert.equal(manifest.count, 2);
+  });
+});
+
+test("repository build includes shirone-reader shell and qsearch slot without cross-site nav", () => {
+  withTempDir((dir) => {
+    const outDir = path.join(dir, "dist");
+    const res = buildSite({ outDir, generatedAt: "2026-12-29T05:00:00.000Z" });
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.css")));
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.js")));
+    assert.ok(fs.existsSync(path.join(outDir, "hub.css")));
+    assert.ok(res.tools.some((t) => t.slug === "qsearch"));
+    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "index.html")));
+    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "LICENSE")));
+    assert.ok(fs.existsSync(path.join(outDir, "qsearch", "assets", "katex", "katex.min.js")));
+    assert.ok(
+      fs.existsSync(path.join(outDir, "qsearch", "assets", "shirone-reader", "shirone-reader.css")),
+    );
+    assert.equal(fs.existsSync(path.join(outDir, "qsearch", "node_modules")), false);
+
+    const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+    assert.match(html, /href="\.\/qsearch\/"/);
+    assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
+
+    const emptyHtml = renderToolPage({ tools: [], generatedAt: res.generatedAt });
+    assert.match(emptyHtml, /工具目录为空/);
+    assert.match(renderNotFoundPage(), /返回 \/tool\//);
+  });
+});
+
+test("hub stylesheet consumes shirone-reader M3E tokens with subgrid and content-visibility", () => {
+  const css = fs.readFileSync(path.join(REPO_ROOT, "src", "hub.css"), "utf8");
+  assert.match(css, /var\(--md-sys-color-primary\)/);
+  assert.match(css, /var\(--md-sys-color-surface-container-low\)/);
+  assert.match(css, /grid-template-rows:\s*subgrid;/);
+  assert.match(css, /content-visibility:\s*auto;/);
+});

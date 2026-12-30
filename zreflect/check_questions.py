@@ -13,7 +13,7 @@ Rules:
   - `settling.kind` must be `"command"` (with structured `steps` whose path-like
     arguments exist) or `"none"` (with a non-empty `first_deliverable`, forbidden
     when `status` is `"resolved"`).
-  - Optional `parallel` must be a strict JSON boolean.
+  - Optional `continue` (or legacy `parallel`, never both) must be a strict JSON boolean.
   - After closing, set `status` to `"resolved"`; keep the file in place.
 """
 import ast
@@ -48,11 +48,10 @@ def _json_status_problems(name, meta):
 
 
 def _json_parallel_problems(name, meta):
-    if "parallel" not in meta:
-        return []
-    val = meta.get("parallel")
-    if not isinstance(val, bool):
-        return [M("questions.bad_parallel", name=name, actual=str(val))]
+    if "parallel" in meta:
+        return [M("questions.bad_parallel", name=name, actual="parallel")]
+    if "continue" in meta and not isinstance(meta.get("continue"), bool):
+        return [M("questions.bad_parallel", name=name, actual=str(meta.get("continue")))]
     return []
 
 
@@ -136,6 +135,7 @@ def _json_settling_problems(name, meta, st, chk, runner=None, verify_resolved=Fa
             config=eff_cfg_fields,
             tool_root=knobs.tool_repo(),
             steps_file=knobs.get("REFLECT_STEPS"),
+            max_depth=knobs.positive_int("REFLECT_MAX_DEPTH", default=steps_mod.MAX_DEPTH)[0],
         )
     if rc != 0:
         out.append(_settler_failed(name, display, rc, cmd_out))
@@ -153,15 +153,11 @@ def _check_one_json_question(name, meta, err, chk, runner, verify, steps_cfg=_UN
 
 
 def _parallel_pref_of(meta, err):
-    if err or "parallel" not in meta or not isinstance(meta.get("parallel"), bool):
+    if err:
         return None
-    return meta["parallel"]
-
-
-def parallel_pref(text):
-    """Return tri-state parallel preference (`True`, `False`, or `None` to inherit global)."""
-    meta, _body, err = doc.parse_question_record(text)
-    return _parallel_pref_of(meta, err)
+    if "continue" in meta and isinstance(meta.get("continue"), bool):
+        return meta["continue"]
+    return None
 
 
 def _verify_set(verify_resolved, files):
@@ -190,7 +186,7 @@ def _calls_pool_ast(path):
             continue
         if isinstance(node, ast.Call):
             fn = node.func
-            if (getattr(fn, "id", "") or getattr(fn, "attr", "")) in ("run_owners", "pool_map"):
+            if (getattr(fn, "id", "") or getattr(fn, "attr", "")) == "run_owners":
                 return True
         stack.extend(ast.iter_child_nodes(node))
     return False
@@ -243,24 +239,24 @@ def _problems_inner(files, chk, runner, targets, parsed=None, steps_cfg=_UNSET):
     eff_cfg = _batch_steps_config() if steps_cfg is _UNSET else steps_cfg
     cfg_fields = None if eff_cfg[1] else eff_cfg[0]
     reentrant = _reentrant_targets() if (targets and runner is None) else frozenset()
-    base_par = False if (not targets or runner is not None) else knobs.parallel_default()
+    base_par = False
 
-    def _par_of(item):
+    def _continue_of(item):
         name = item[0]
         if not targets or runner is not None or name not in targets:
             return False
         meta, _body, err = records[name]
         if _record_is_reentrant(meta, err, cfg=cfg_fields, reentrant=reentrant):
             return False
-        return _parallel_pref_of(meta, err)
+        pref = _parallel_pref_of(meta, err)
+        return pref if isinstance(pref, bool) else base_par
 
     results = steps_mod.run_owners(
         ordered,
         lambda it: _check_one_json_question(
             it[0], records[it[0]][0], records[it[0]][2], chk, runner, it[0] in targets, steps_cfg=eff_cfg,
         ),
-        parallel_of=_par_of,
-        default_parallel=base_par,
+        continue_of=_continue_of,
     )
     return [p for chunk in results for p in chunk]
 
@@ -302,9 +298,10 @@ def _check_all_questions(files, qdir, depth, *, parsed=None):
 
 
 def run(argv):
-    depth, too_deep = steps_mod.check_replay_depth()
+    max_depth = knobs.positive_int("REFLECT_MAX_DEPTH", default=steps_mod.MAX_DEPTH)[0]
+    depth, too_deep = steps_mod.check_replay_depth(limit=max_depth)
     if too_deep:
-        return fatal(M("replay.too_deep", depth=depth, limit=steps_mod.MAX_DEPTH))
+        return fatal(M("replay.too_deep", depth=depth, limit=max_depth))
     qdir = argv[0] if argv else knobs.get("REFLECT_QUESTIONS")
     files = doc.collect_questions(argv[0] if argv else None)
     if not files:
@@ -316,7 +313,7 @@ def run(argv):
                   M("questions.ok", count=len(files), open=n_open))
 
 
-def _q(status="ready-for-agent", settling=None, *, parallel=None):
+def _q(status="ready-for-agent", settling=None, *, cont=None, parallel=None):
     import json  # noqa: PLC0415
     meta_obj: dict[str, object] = {
         "status": status,
@@ -325,6 +322,8 @@ def _q(status="ready-for-agent", settling=None, *, parallel=None):
             "steps": [{"argv": ["python3", "zreflect/facts.py", "--selftest"]}],
         },
     }
+    if cont is not None:
+        meta_obj["continue"] = cont
     if parallel is not None:
         meta_obj["parallel"] = parallel
     return doc.JSON_HDR_OPEN + json.dumps(meta_obj, ensure_ascii=False) + "\n```\n\n# 01: sample\n"
@@ -401,11 +400,17 @@ def _cases():
          == ["questions.bad_parallel"]
          and [p.code for p in problems(
              {"questions/14.md": _q(parallel=1)}, exists=lambda p: True)]
+         == ["questions.bad_parallel"]
+         and [p.code for p in problems(
+             {"questions/15.md": _q(cont="yes")}, exists=lambda p: True)]
+         == ["questions.bad_parallel"]
+         and [p.code for p in problems(
+             {"questions/16.md": _q(cont=True, parallel=False)}, exists=lambda p: True)]
          == ["questions.bad_parallel"]),
         ("questions.parallel_pref",
-         lambda: parallel_pref(_q(parallel=True)) is True
-         and parallel_pref(_q(parallel=False)) is False
-         and parallel_pref(_q()) is None),
+         lambda: _parallel_pref_of(doc.parse_question_record(_q(cont=True))[0], None) is True
+         and _parallel_pref_of(doc.parse_question_record(_q(cont=False))[0], None) is False
+         and _parallel_pref_of(doc.parse_question_record(_q())[0], None) is None),
         ("★ questions.anchor_checked_before_resolved_exec", _anchor_before_exec_case),
         ("★ questions.json_header_contract", _json_header_cases),
     ]
@@ -423,7 +428,7 @@ def _json_header_edge_cases():
 
 def _json_header_cases():
     ok_j = (doc.JSON_HDR_OPEN
-            + '{"status":"ready-for-agent","parallel":true,"settling":{"kind":"command",'
+            + '{"status":"ready-for-agent","continue":true,"settling":{"kind":"command",'
             + '"steps":[{"argv":["{python}","zreflect/facts.py","--check"]}]}}\n```\n\n# 1: sample\n')
     ok_min = (doc.JSON_HDR_OPEN
               + '{"status":"ready-for-agent","settling":{"kind":"command",'
@@ -469,7 +474,7 @@ def _anchor_before_exec_case():
                 "kind": "command", "steps": [{"argv": ["python3", "-c", f"open({marker!r},'w').write('x')"]}],
             }))
         with open(os.path.join(rt, "ANCHORS.json"), "w", encoding="utf-8") as fh:
-            fh.write('{"schema":2,"repo":"o/r","approver_pub":"PUB","revoked_ids":[],"suite_seq":1,"knobs_sha256":"NONE","local_scripts":{},"questions":{}}\n')
+            fh.write('{"schema":2,"repo":"o/r","approver_pub":"PUB","revoked_ids":[],"knobs_sha256":"NONE","local_scripts":{},"questions":{}}\n')
         with patch.dict(os.environ, {knobs.ENV_ROOT: rt}):
             return run(["questions"]) == 1 and not os.path.exists(marker)
 
