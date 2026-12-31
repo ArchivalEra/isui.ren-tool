@@ -1,0 +1,80 @@
+<div class="shirone-tool-qpractice-demo">
+  <div class="qp-demo-head">
+    <h1>qbank-practice · 练习运行时演示</h1>
+    <p class="qp-demo-sub">
+      零运行时依赖、可跨课程站复用的 <code>0/N 练习中 ▾</code> 顶栏分体按钮与判分运行时（不含内联暂存区，可选对接 <code>qbank-stage</code>）。
+    </p>
+  </div>
+
+  <div class="qp-demo-bar">
+    <span>顶栏分体按钮预览：</span>
+    <div id="qp-demo-header-mount"></div>
+  </div>
+
+  <article class="qcard" data-qid="demo-single">
+    <script type="application/json" class="qbank-record">{"id":"demo-single","type":"single","question":"下列哪个数是质数？","choices":["4","6","7","9"],"answer":[2],"category":"示例"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">单选</span>
+      <span class="qchip">demo-single</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn">复制该行 JSONL</button>
+    </div>
+    <p>下列哪个数是质数？</p>
+    <ul class="qcard-opts">
+      <li>A. 4</li>
+      <li>B. 6</li>
+      <li>C. 7</li>
+      <li>D. 9</li>
+    </ul>
+    <details data-answer>
+      <summary>查看答案与解析</summary>
+      <p>正确答案：<strong>C. 7</strong>（仅能被 1 和 7 整除）。</p>
+    </details>
+  </article>
+
+  <article class="qcard" data-qid="demo-multi">
+    <script type="application/json" class="qbank-record">{"id":"demo-multi","type":"multi","question":"以下哪些属于 HTTP 幂等方法？","choices":["GET","POST","PUT","DELETE"],"answer":[0,2,3],"category":"示例"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">多选</span>
+      <span class="qchip">demo-multi</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn">复制该行 JSONL</button>
+    </div>
+    <p>以下哪些属于 HTTP 幂等方法？</p>
+    <ul class="qcard-opts">
+      <li>A. GET</li>
+      <li>B. POST</li>
+      <li>C. PUT</li>
+      <li>D. DELETE</li>
+    </ul>
+    <div class="q-practice-bar">
+      <button type="button" class="q-mini-btn q-mini-btn-primary" data-submit-multi>提交多选</button>
+    </div>
+    <details data-answer>
+      <summary>查看答案与解析</summary>
+      <p>正确答案：<strong>A、C、D</strong>（POST 通常非幂等）。</p>
+    </details>
+  </article>
+
+  <article class="qcard" data-qid="demo-calc">
+    <script type="application/json" class="qbank-record">{"id":"demo-calc","type":"calc","question":"计算 1 + 2 + ... + 100。","choices":[],"answer":"5050","category":"示例"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">计算</span>
+      <span class="qchip">demo-calc</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn">复制该行 JSONL</button>
+    </div>
+    <p>计算 1 + 2 + … + 100。</p>
+    <div class="q-practice-bar">
+      <button type="button" class="q-mini-btn q-mini-btn-ok" data-self-grade="correct">✓ 答对</button>
+      <button type="button" class="q-mini-btn q-mini-btn-err" data-self-grade="wrong">✗ 待复盘</button>
+    </div>
+    <details data-answer>
+      <summary>查看答案与解析</summary>
+      <p>正确答案：<strong>5050</strong>（100 × 101 / 2）。</p>
+    </details>
+  </article>
+</div>

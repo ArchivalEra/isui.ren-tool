@@ -260,6 +260,7 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     assert.deepEqual(navJson.nodes, [
       { id: "tool:qbank-editor", label: "qbank-editor", href: "qbank-editor/" },
       { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
+      { id: "tool:qbank-practice", label: "qbank-practice", href: "qbank-practice/" },
       { id: "tool:qbank-stage", label: "qbank-stage", href: "qbank-stage/" },
     ]);
 

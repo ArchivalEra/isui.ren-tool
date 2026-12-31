@@ -19,6 +19,7 @@
 !/.github/workflows/pages.yml
 !/.github/workflows/qbank-search-ci.yml
 !/.github/workflows/release-qbank-editor.yml
+!/.github/workflows/release-qbank-practice.yml
 !/.github/workflows/release-qbank-search.yml
 !/.github/workflows/release-qbank-stage.yml
 
@@ -47,6 +48,18 @@
 !/tools/qbank-editor/web/image-utils.js
 !/tools/qbank-editor/web/table-utils.js
 !/tools/qbank-editor/web/tool.css
+!/tools/qbank-practice/LICENSE
+!/tools/qbank-practice/README.md
+!/tools/qbank-practice/package.json
+!/tools/qbank-practice/pnpm-lock.yaml
+!/tools/qbank-practice/scripts/build.ts
+!/tools/qbank-practice/test/qbank-practice.test.ts
+!/tools/qbank-practice/tool.json
+!/tools/qbank-practice/web/fragment.html
+!/tools/qbank-practice/web/practice-core.js
+!/tools/qbank-practice/web/practice-ui.js
+!/tools/qbank-practice/web/qbank-practice.css
+!/tools/qbank-practice/web/standalone.css
 !/tools/qbank-search/LICENSE
 !/tools/qbank-search/README.md
 !/tools/qbank-search/bin/qbank-search.ts

@@ -1,0 +1,60 @@
+{
+  "name": "qbank-practice",
+  "version": "0.1.0",
+  "description": "Zero-runtime-dependency 0/N practice mode runtime, 4-state answer split menu, and JSONL copy/download/stage glue for course pages and qbank-search.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "homepage": "https://isui.ren/tool/qbank-practice/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "keywords": [
+    "qbank",
+    "question-bank",
+    "jsonl",
+    "practice",
+    "quiz",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "tools/qbank-practice"
+  },
+  "main": "./dist/qbank-practice.js",
+  "exports": {
+    ".": "./dist/qbank-practice.js",
+    "./dist/qbank-practice.js": "./dist/qbank-practice.js",
+    "./dist/qbank-practice.iife.js": "./dist/qbank-practice.iife.js",
+    "./dist/qbank-practice.css": "./dist/qbank-practice.css",
+    "./dist/index.html": "./dist/index.html",
+    "./dist/tool.js": "./dist/tool.js",
+    "./dist/tool.css": "./dist/tool.css",
+    "./web/fragment": "./web/fragment.html",
+    "./web/qbank-practice.css": "./web/qbank-practice.css",
+    "./web/practice-core.js": "./web/practice-core.js",
+    "./web/practice-ui.js": "./web/practice-ui.js",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
+  },
+  "files": [
+    "dist",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "test": "node --test test/qbank-practice.test.ts"
+  },
+  "devDependencies": {
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}
