@@ -524,8 +524,8 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   const css = fs.readFileSync(path.join(distDir, "tool.css"), "utf8");
   assert.match(html, /id="answer-sheet"/);
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet/);
-  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-obj-grid/);
-  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-subj-row/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-list/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-row/);
   assert.match(css, /@media print/);
   assert.match(css, /\.shirone-tool-qsearch:has\(\.answer-sheet:not\(\[hidden\]\)\) > :not\(\.answer-sheet\)/);
   assert.match(css, /body:has\(\.shirone-tool-qsearch \.answer-sheet:not\(\[hidden\]\)\) #m3-drawer/);
@@ -737,7 +737,7 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.equal(sheetBtn.getAttribute("aria-pressed"), "false");
   assert.equal(byId.get("answer-sheet")!.hidden, true);
 
-  // Open answer sheet: collects all 55 items dynamically in memory.
+  // Open answer sheet: default scope matches visible page (PAGE_SIZE=50), flat list sorted by natural ID (no type split).
   katexCalls.length = 0;
   sheetBtn.listeners.click[0]();
   const sheet = byId.get("answer-sheet")!;
@@ -745,15 +745,24 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.equal(sheet.hidden, false);
   assert.equal(sheet.scrolled, 1);
 
-  const objItems = findDeep(sheet, (n) => n.className === "answer-sheet-obj-item");
-  const subjRows = findDeep(sheet, (n) => n.className === "answer-sheet-subj-row");
-  assert.equal(objItems.length, 53);
-  assert.equal(subjRows.length, 2);
+  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-section-title").length, 0);
+  const visRows = findDeep(sheet, (n) => n.className === "answer-sheet-row");
+  assert.equal(visRows.length, 50);
+  const visIds = visRows.map((r) => findDeep(r, (n) => n.className === "answer-sheet-qid answer-sheet-id-link")[0].textContent);
+  assert.equal(visIds[0], "demo-0001");
+  assert.equal(visIds[49], "demo-0050");
   assert.ok(katexCalls.includes("-2"));
   assert.ok(katexCalls.includes("2\\,\\text{A}"));
 
-  // Clicking an objective item past PAGE_SIZE=50 expands results and focuses that card.
-  const lateLink = objItems.find((n) => n.getAttribute("href") === "#qcard-demo-0055")!;
+  // Switch scope to all filtered results (55 items).
+  const allScopeBtn = findDeep(sheet, (n) => n.getAttribute("data-sheet-scope") === "all")[0];
+  assert.ok(allScopeBtn);
+  allScopeBtn.listeners.click[0]();
+  const allRows = findDeep(sheet, (n) => n.className === "answer-sheet-row");
+  assert.equal(allRows.length, 55);
+
+  // Clicking an item past PAGE_SIZE=50 expands results and focuses that card.
+  const lateLink = findDeep(sheet, (n) => n.getAttribute("href") === "#qcard-demo-0055")[0];
   assert.ok(lateLink);
   lateLink.listeners.click[0]({ preventDefault() {} });
   const targetCard = findDeep(byId.get("results")!, (n) => n.id === "qcard-demo-0055")[0];
@@ -762,12 +771,17 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.equal(targetCard.scrolled, 1);
   assert.equal(targetCard.classList.contains("card-jump-highlight"), true);
 
-  // Filtering dynamically updates the open answer sheet.
+  // Filtering dynamically updates the open answer sheet; clearing restores cleanly with zero stale rows.
   const queryEl = byId.get("query")!;
   queryEl.value = "欧姆定律";
   queryEl.listeners.input[0]();
-  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-obj-item").length, 0);
-  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-subj-row").length, 1);
+  const hitRows = findDeep(sheet, (n) => n.className === "answer-sheet-row");
+  assert.equal(hitRows.length, 1);
+  assert.equal(findDeep(hitRows[0], (n) => n.className === "answer-sheet-qid answer-sheet-id-link")[0].textContent, "demo-0005");
+
+  queryEl.value = "";
+  queryEl.listeners.input[0]();
+  assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-row").length, 55);
 
   // Closing clears and hides the answer sheet.
   sheetBtn.listeners.click[0]();
