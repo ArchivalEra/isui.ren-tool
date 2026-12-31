@@ -121,6 +121,26 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
   assert.match(html, /id="table-dialog"/);
   assert.match(html, /id="matrix-dialog"/);
   assert.match(html, /id="paste-dialog"/);
+  assert.match(html, /role="tablist" aria-label="编辑模式"/);
+  assert.match(html, /id="tab-visual"[^>]*aria-selected="true"/);
+  assert.match(html, /id="panel-jsonl"[^>]*hidden/);
+  assert.equal(/id="tab-(?:visual|jsonl)"[^>]*aria-controls=/.test(html), false);
+  assert.match(html, /id="import-menu"/);
+  assert.match(html, /id="output-menu"/);
+  assert.match(html, /id="import-jsonl-btn"[^>]*>打开 \.jsonl 文件</);
+  assert.match(html, /id="paste-jsonl-btn"[^>]*>粘贴文本导入</);
+  assert.match(html, /id="copy-line-jsonl-btn"[^>]*>复制该行 JSONL</);
+  assert.match(html, /id="copy-all-jsonl-btn"[^>]*>复制全部 JSONL</);
+  assert.match(html, /id="export-jsonl-btn"[^>]*>下载 \.jsonl</);
+  assert.match(html, /id="copy-md-block-btn"[^>]*>复制为 Markdown 代码块</);
+  assert.match(html, /id="dup-item-btn"[^>]*>创建副本</);
+  assert.equal(/id="copy-qbank-(?:one|all)-btn"/.test(html), false);
+  assert.equal(/id="jsonl-copy-all-btn"/.test(html), false);
+  assert.equal(/id="copy-raw-line-btn"/.test(html), false);
+  assert.match(html, /id="prev-item-btn"/);
+  assert.match(html, /id="next-item-btn"/);
+  assert.match(html, /id="katex-missing-banner"/);
+  assert.match(html, /<script src="\.\/assets\/katex\/katex\.min\.js"><\/script>/);
   assert.match(html, /data-slash-owner="tool"/);
   assert.match(html, /qbank-preview\.css/);
 
@@ -129,7 +149,11 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
   assert.match(js, /serializeMarkdownTable/);
   assert.match(js, /encodeImageFile/);
   assert.match(js, /qbank-editor-draft-v1/);
+  assert.match(js, /startViewTransition/);
   assert.match(css, /\.shirone-tool-qeditor/);
+  assert.match(css, /view-transition-name:\s*qeditor-mode-stage/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /mode-tab\[aria-selected="true"\]::after/);
   assert.match(
     css,
     /:root:not\(\[data-mode="light"\]\):not\(\[data-theme="light"\]\):not\(\[data-theme="gray"\]\):not\(\[data-theme="green"\]\):not\(\[data-theme="cream"\]\) \.shirone-tool-qeditor/,
@@ -142,10 +166,20 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
       tag,
       id,
       value: "",
-      checked: id === "pv-hint" || id === "pv-answer" || id === "pv-solution" || id === "pv-review" || id === "img-webp-toggle",
-      hidden: false,
+      checked:
+        id === "pv-hint" ||
+        id === "pv-answer" ||
+        id === "pv-solution" ||
+        id === "pv-review" ||
+        id === "img-webp-toggle" ||
+        id === "jsonl-fold-figs",
+      hidden: id === "panel-jsonl",
       disabled: false,
       open: false,
+      selectionStart: 0,
+      selectionEnd: 0,
+      scrollTop: 0,
+      tabIndex: 0,
       textContent: "",
       className: "",
       children: [] as unknown[],
@@ -175,8 +209,15 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
       append(...cs: unknown[]) {
         this.children.push(...cs);
       },
-      replaceChildren(...cs: unknown[]) {
-        this.children = cs;
+      replaceChildren(...cs: Array<{ tag?: string; children?: unknown[] }>) {
+        this.children = [];
+        for (const c of cs) {
+          if (c && c.tag === "frag" && Array.isArray(c.children)) {
+            this.children.push(...c.children);
+          } else {
+            this.children.push(c);
+          }
+        }
       },
       querySelector() {
         return null;
@@ -190,12 +231,20 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
   };
 
   let katexCount = 0;
+  const copied: string[] = [];
   const sandbox = {
     URL,
     Blob,
     console,
     setTimeout,
     clearTimeout,
+    navigator: {
+      clipboard: {
+        async writeText(text: string) {
+          copied.push(text);
+        },
+      },
+    },
     localStorage: {
       store: new Map<string, string>(),
       getItem(k: string) {
@@ -250,4 +299,61 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
   // Expanded JSONL output must restore the real data:image/svg+xml URL.
   assert.match(String(byId.get("raw-jsonl-code")?.textContent), /data:image\/svg\+xml;charset=utf-8,/);
   assert.ok(katexCount > 0, "expected KaTeX preview rendering on initial sample item");
+
+  // Seamless switch: Visual -> JSONL keeps fig:1 folded cleanly.
+  const tabJsonl = byId.get("tab-jsonl")!;
+  const tabVisual = byId.get("tab-visual")!;
+  const jsonlTa = byId.get("jsonl-editor-textarea")!;
+  tabJsonl.listeners.click[0]();
+  assert.equal(byId.get("panel-visual")?.hidden, true);
+  assert.equal(byId.get("panel-jsonl")?.hidden, false);
+  assert.equal(tabJsonl.getAttribute("aria-selected"), "true");
+  assert.match(String(jsonlTa.value), /\(fig:1\)/);
+  assert.equal(String(jsonlTa.value).includes("data:image/"), false);
+
+  // Add a second valid record + a broken line, place cursor on line 2, switch back to Visual.
+  const line1 = String(jsonlTa.value);
+  const line2 = JSON.stringify({
+    id: "demo-0002",
+    type: "boolean",
+    question: "水星离太阳最近。",
+    choices: ["正确", "错误"],
+    answer: [0],
+    category: "通识",
+  });
+  const line3 = "{broken json";
+  jsonlTa.value = `${line1}\n${line2}\n${line3}`;
+  jsonlTa.selectionStart = line1.length + 2;
+  tabVisual.listeners.click[0]();
+  assert.equal(byId.get("panel-visual")?.hidden, false);
+  assert.equal(byId.get("panel-jsonl")?.hidden, true);
+  assert.equal(tabVisual.getAttribute("aria-selected"), "true");
+  // Cursor line 2 selects demo-0002 in Visual mode, and broken line 3 stays preserved!
+  assert.equal(byId.get("f-id")?.value, "demo-0002");
+  assert.equal(byId.get("item-strip")?.children.length, 3);
+  assert.match(String(byId.get("editor-status")?.textContent), /1 条待修/);
+
+  // Prev / Next buttons navigate across entries (not reorder).
+  byId.get("prev-item-btn")!.listeners.click[0]();
+  assert.equal(byId.get("f-id")?.value, "demo-0001");
+  byId.get("next-item-btn")!.listeners.click[0]();
+  assert.equal(byId.get("f-id")?.value, "demo-0002");
+  assert.equal(byId.get("katex-missing-banner")?.hidden, true);
+
+  // Output menu actions copy pure JSONL without ```qbank fences; Markdown block is secondary.
+  byId.get("copy-line-jsonl-btn")!.listeners.click[0]();
+  byId.get("copy-all-jsonl-btn")!.listeners.click[0]();
+  byId.get("copy-md-block-btn")!.listeners.click[0]();
+  assert.equal(copied.length, 3);
+  assert.equal(copied[0].includes("```"), false);
+  assert.equal(JSON.parse(copied[0].trim()).id, "demo-0002");
+  assert.equal(copied[1].includes("```"), false);
+  assert.equal(copied[1].trim().split("\n").length, 3);
+  assert.match(copied[2], /^```qbank\n/);
+  assert.match(copied[2], /\n```\n$/);
+
+  // Duplicate action clones item with toast "已创建副本".
+  byId.get("dup-item-btn")!.listeners.click[0]();
+  assert.equal(byId.get("item-strip")?.children.length, 4);
+  assert.equal(byId.get("toast")?.textContent, "已创建副本");
 });

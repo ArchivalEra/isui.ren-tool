@@ -15,7 +15,7 @@ const DEFAULT_SAMPLE_JSONL = [
     id: "demo-0001",
     type: "calc",
     question:
-      "如图所示直流串联回路，$U_S = 12\\,\\text{V}$，$R_1 = 2\\,\\Omega$，$R_2 = 4\\,\\Omega$，求回路电流 $I$。\n![示例回路：US=12V 与 R1=2Ω、R2=4Ω 串联](data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20120%22%20width%3D%22320%22%20height%3D%22120%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22320%22%20height%3D%22120%22%20fill%3D%22%23ffffff%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23111827%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M50%2040%20V25%20H120%20M180%2025%20H270%20V40%20M270%2080%20V95%20H50%20V80%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2260%22%20r%3D%2220%22%2F%3E%3Crect%20x%3D%22120%22%20y%3D%2215%22%20width%3D%2260%22%20height%3D%2220%22%2F%3E%3Crect%20x%3D%22260%22%20y%3D%2240%22%20width%3D%2220%22%20height%3D%2240%22%2F%3E%3C%2Fg%3E%3Cg%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23111827%22%3E%3Ctext%20x%3D%2246%22%20y%3D%2256%22%3E%2B%3C%2Ftext%3E%3Ctext%20x%3D%2247%22%20y%3D%2274%22%3E%E2%88%92%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2264%22%3E12V%3C%2Ftext%3E%3Ctext%20x%3D%22133%22%20y%3D%2252%22%3ER1=2%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22208%22%20y%3D%2264%22%3ER2=4%CE%A9%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E)",
+      "如图所示直流串联回路，$U_S = 12\\,\\text{V}$，$R_1 = 2\\,\\Omega$，$R_2 = 4\\,\\Omega$，求回路电流 $I$。\n![示例回路：US=12V 与 R1=2Ω、R2=4Ω 串联](data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-8%200%20330%20120%22%20width%3D%22330%22%20height%3D%22120%22%3E%3Crect%20x%3D%22-8%22%20y%3D%220%22%20width%3D%22330%22%20height%3D%22120%22%20fill%3D%22%23ffffff%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23111827%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M50%2040%20V25%20H120%20M180%2025%20H270%20V40%20M270%2080%20V95%20H50%20V80%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2260%22%20r%3D%2220%22%2F%3E%3Crect%20x%3D%22120%22%20y%3D%2215%22%20width%3D%2260%22%20height%3D%2220%22%2F%3E%3Crect%20x%3D%22260%22%20y%3D%2240%22%20width%3D%2220%22%20height%3D%2240%22%2F%3E%3C%2Fg%3E%3Cg%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23111827%22%3E%3Ctext%20x%3D%2246%22%20y%3D%2256%22%3E%2B%3C%2Ftext%3E%3Ctext%20x%3D%2247%22%20y%3D%2274%22%3E%E2%88%92%3C%2Ftext%3E%3Ctext%20x%3D%22-2%22%20y%3D%2264%22%3E12V%3C%2Ftext%3E%3Ctext%20x%3D%22133%22%20y%3D%2252%22%3ER1=2%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22208%22%20y%3D%2264%22%3ER2=4%CE%A9%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E)",
     choices: [],
     answer: "$2\\,\\text{A}$",
     category: "电路原理",
@@ -33,15 +33,30 @@ function req(id) {
 
 const els = {
   status: req("editor-status"),
+  tabVisual: req("tab-visual"),
+  tabJsonl: req("tab-jsonl"),
+  panelVisual: req("panel-visual"),
+  panelJsonl: req("panel-jsonl"),
+  jsonlModeBadge: req("jsonl-mode-badge"),
+  jsonlFoldFigs: req("jsonl-fold-figs"),
+  jsonlLocateBtn: req("jsonl-locate-btn"),
+  jsonlGutter: req("jsonl-gutter"),
+  jsonlTextarea: req("jsonl-editor-textarea"),
+  jsonlErrorList: req("jsonl-error-list"),
   fileInput: req("jsonl-file-input"),
+  importMenu: req("import-menu"),
+  outputMenu: req("output-menu"),
   importBtn: req("import-jsonl-btn"),
   pasteBtn: req("paste-jsonl-btn"),
   newItemBtn: req("new-item-btn"),
-  copyOneBtn: req("copy-qbank-one-btn"),
-  copyAllBtn: req("copy-qbank-all-btn"),
+  copyLineJsonlBtn: req("copy-line-jsonl-btn"),
+  copyAllJsonlBtn: req("copy-all-jsonl-btn"),
+  copyMdBlockBtn: req("copy-md-block-btn"),
   exportBtn: req("export-jsonl-btn"),
   clearDraftBtn: req("clear-draft-btn"),
   itemStrip: req("item-strip"),
+  prevItemBtn: req("prev-item-btn"),
+  nextItemBtn: req("next-item-btn"),
   activeLabel: req("active-item-label"),
   activeBadge: req("active-item-badge"),
   moveUpBtn: req("move-up-btn"),
@@ -81,10 +96,10 @@ const els = {
   pvReview: req("pv-review"),
   validationBadge: req("validation-badge"),
   validationBox: req("validation-box"),
+  katexMissingBanner: req("katex-missing-banner"),
   previewHost: req("preview-host"),
   rawBytesBadge: req("raw-bytes-badge"),
   rawJsonlCode: req("raw-jsonl-code"),
-  copyRawLineBtn: req("copy-raw-line-btn"),
   // Image dialog
   imgDialog: req("image-dialog"),
   imgDialogTitle: req("image-dialog-title"),
@@ -152,6 +167,10 @@ const state = {
   nextUid: 1,
   slots: new Map(),
   nextFigId: { value: 1 },
+  /** @type {"visual" | "jsonl"} */
+  editorMode: "visual",
+  jsonlLineUids: [],
+  jsonlSyncTimer: 0,
   autosaveStatus: "尚未保存",
   toastTimer: 0,
   autosaveTimer: 0,
@@ -226,7 +245,7 @@ function downloadTextFile(content, filename) {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast(`已导出 ${filename}`);
+  showToast(`已下载 ${filename}`);
 }
 
 function openDialog(dialog) {
@@ -328,8 +347,9 @@ function parseAltAnswersText(text, type) {
   });
 }
 
-function draftToCandidateObject(draft) {
-  const expand = (v) => expandFigureTokens(v, state.slots);
+function draftToCandidateObject(draft, opts = {}) {
+  const keepSlots = Boolean(opts.keepSlots);
+  const expand = keepSlots ? (v) => String(v ?? "") : (v) => expandFigureTokens(v, state.slots);
   const type = draft.type;
   const obj = {
     id: String(draft.id ?? "").trim(),
@@ -582,7 +602,7 @@ function saveDraftNow() {
     const timeStr = new Date(payload.savedAt).toTimeString().slice(0, 8);
     state.autosaveStatus = `已自动保存 ${timeStr}`;
   } catch {
-    state.autosaveStatus = "⚠ 草稿超出 localStorage 容量，请及时导出 .jsonl";
+    state.autosaveStatus = "⚠ 草稿超出 localStorage 容量，请及时下载 .jsonl";
   }
   updateStatusLine();
 }
@@ -1193,9 +1213,7 @@ function renderItemStrip() {
     label.textContent = entry.ok ? entry.draft.id || `#${idx + 1}` : `坏行 #${idx + 1}`;
     btn.appendChild(label);
     btn.addEventListener("click", () => {
-      state.selectedUid = entry.uid;
-      renderAll();
-      scheduleAutosave();
+      selectEntryByUid(entry.uid);
     });
     frag.appendChild(btn);
   });
@@ -1321,6 +1339,8 @@ function renderHintsEditor(draft) {
 function renderFormFromSelected() {
   const entry = getSelectedEntry();
   const idx = state.entries.findIndex((e) => e.uid === state.selectedUid);
+  els.prevItemBtn.disabled = idx <= 0;
+  els.nextItemBtn.disabled = idx === -1 || idx >= state.entries.length - 1;
   els.moveUpBtn.disabled = idx <= 0;
   els.moveDownBtn.disabled = idx === -1 || idx >= state.entries.length - 1;
   els.dupBtn.disabled = !entry || !entry.ok;
@@ -1397,7 +1417,73 @@ function makePreviewDisclosure(label, open, buildBody) {
   return det;
 }
 
+function selectEntryByUid(uid) {
+  state.selectedUid = uid;
+  const idx = state.entries.findIndex((e) => e.uid === uid);
+  els.prevItemBtn.disabled = idx <= 0;
+  els.nextItemBtn.disabled = idx === -1 || idx >= state.entries.length - 1;
+  if (state.editorMode === "jsonl") {
+    const lineIdx = state.jsonlLineUids.indexOf(uid);
+    if (lineIdx >= 0) jumpToJsonlLine(lineIdx);
+    renderItemStrip();
+    renderPreviewAndValidation();
+  } else {
+    renderAll();
+  }
+  scheduleAutosave();
+}
+
+function isKatexAvailable() {
+  const api = globalThis.katex || (typeof window !== "undefined" ? window.katex : undefined);
+  return Boolean(api && typeof api.render === "function");
+}
+
+function syncKatexBanner() {
+  els.katexMissingBanner.hidden = isKatexAvailable();
+}
+
+function wirePreviewJumpEdit(node, targetTextarea, fieldLabel, openExtra = false) {
+  if (!node || !targetTextarea) return;
+  node.setAttribute("data-edit-target", targetTextarea.id || fieldLabel);
+  node.setAttribute("title", `点击编辑「${fieldLabel}」（点表格直接打开表格编辑器，点图片编辑配图）`);
+  node.addEventListener("click", (e) => {
+    // Let image clicks open the image editor instead of stealing focus.
+    if (e.target && typeof e.target.closest === "function") {
+      if (e.target.closest("img")) return;
+      if (e.target.closest(".qbank-table-wrap")) {
+        const found = findTableAtCursor(targetTextarea.value, targetTextarea.selectionStart ?? 0) ||
+          findFirstTableInText(targetTextarea.value);
+        if (found) {
+          e.stopPropagation();
+          if (state.editorMode === "jsonl") switchEditorMode("visual", false);
+          if (openExtra) els.extraFields.open = true;
+          targetTextarea.setSelectionRange?.(found.start, found.start);
+          openTableDialog(targetTextarea, true);
+          return;
+        }
+      }
+    }
+    if (state.editorMode === "jsonl") switchEditorMode("visual", false);
+    if (openExtra) els.extraFields.open = true;
+    targetTextarea.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    targetTextarea.focus?.();
+  });
+}
+
+function findFirstTableInText(text) {
+  const raw = String(text ?? "").replace(/\r\n?/g, "\n");
+  const lines = raw.split("\n");
+  let offset = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const hit = findTableAtCursor(raw, offset);
+    if (hit) return hit;
+    offset += lines[i].length + 1;
+  }
+  return null;
+}
+
 function renderPreviewAndValidation() {
+  syncKatexBanner();
   const entry = getSelectedEntry();
   const idx = state.entries.findIndex((e) => e.uid === state.selectedUid);
   if (!entry) {
@@ -1481,6 +1567,7 @@ function renderPreviewAndValidation() {
   const stem = document.createElement("div");
   stem.className = "stem stem-rich";
   appendRichBlock(stem, d.question || "（题干预览）", rOpts);
+  wirePreviewJumpEdit(stem, els.fQuestion, "题干");
   card.appendChild(stem);
 
   const subj = isSubjectiveType(d.type);
@@ -1492,6 +1579,14 @@ function renderPreviewAndValidation() {
       const hit = correctSet.has(i);
       const li = document.createElement("li");
       li.className = hit ? "option is-correct" : "option";
+      li.setAttribute("data-edit-target", `choice-${i}`);
+      li.setAttribute("title", `点击编辑选项 ${choiceKey(i)}`);
+      li.addEventListener("click", (e) => {
+        if (e.target && typeof e.target.closest === "function" && e.target.closest("img")) return;
+        if (state.editorMode === "jsonl") switchEditorMode("visual", false);
+        const inputs = els.choicesEditor.querySelectorAll?.('input[type="text"]');
+        inputs?.[i]?.focus?.();
+      });
       const mark = document.createElement("span");
       mark.className = "opt-mark";
       mark.textContent = hit && els.pvAnswer.checked ? `✓ ${choiceKey(i)}.` : `○ ${choiceKey(i)}.`;
@@ -1528,6 +1623,7 @@ function renderPreviewAndValidation() {
       ab.className = "answer-body";
       appendRichBlock(ab, rawAns || "（未填答案）", rOpts);
       ansRow.appendChild(ab);
+      if (subj) wirePreviewJumpEdit(ansRow, els.fAnswer, "参考答案");
       body.appendChild(ansRow);
     }),
   );
@@ -1536,6 +1632,7 @@ function renderPreviewAndValidation() {
     card.appendChild(
       makePreviewDisclosure("完整解答", els.pvSolution.checked, (body) => {
         appendRichBlock(body, d.explanation, rOpts);
+        wirePreviewJumpEdit(body, els.fExplanation, "完整解答", true);
       }),
     );
   }
@@ -1544,6 +1641,7 @@ function renderPreviewAndValidation() {
     card.appendChild(
       makePreviewDisclosure("复盘", els.pvReview.checked, (body) => {
         appendRichBlock(body, d.review, rOpts);
+        wirePreviewJumpEdit(body, els.fReview, "复盘", true);
       }),
     );
   }
@@ -1559,9 +1657,270 @@ function renderPreviewAndValidation() {
   updateStatusLine();
 }
 
+function getCursorLineIndex(ta) {
+  const pos = ta.selectionStart ?? 0;
+  let line = 0;
+  const val = ta.value;
+  for (let i = 0; i < pos && i < val.length; i += 1) {
+    if (val[i] === "\n") line += 1;
+  }
+  return line;
+}
+
+function jumpToJsonlLine(lineIndex) {
+  const lines = els.jsonlTextarea.value.split("\n");
+  const clamped = Math.max(0, Math.min(lines.length - 1, lineIndex));
+  let offset = 0;
+  for (let i = 0; i < clamped; i += 1) offset += lines[i].length + 1;
+  els.jsonlTextarea.focus?.();
+  els.jsonlTextarea.setSelectionRange?.(offset, offset + lines[clamped].length);
+  const approxLineHeight = 20.6;
+  els.jsonlTextarea.scrollTop = Math.max(0, clamped * approxLineHeight - 80);
+  els.jsonlGutter.scrollTop = els.jsonlTextarea.scrollTop;
+  renderJsonlGutterAndErrors();
+}
+
+function serializeEntriesToJsonl(foldFigs) {
+  const lines = [];
+  const lineUids = [];
+  for (const entry of state.entries) {
+    const line = entry.ok
+      ? JSON.stringify(draftToCandidateObject(entry.draft, { keepSlots: foldFigs }))
+      : entry.raw;
+    lines.push(line);
+    lineUids.push(entry.uid);
+  }
+  return { text: lines.join("\n"), lineUids };
+}
+
+function syncTextareaFromEntries(jumpToSelected = false) {
+  const { text, lineUids } = serializeEntriesToJsonl(els.jsonlFoldFigs.checked);
+  els.jsonlTextarea.value = text;
+  state.jsonlLineUids = lineUids;
+  renderJsonlGutterAndErrors();
+  if (jumpToSelected) {
+    const lineIdx = state.jsonlLineUids.indexOf(state.selectedUid);
+    if (lineIdx >= 0) jumpToJsonlLine(lineIdx);
+  }
+}
+
+function syncEntriesFromTextarea(foldDataUrls = false) {
+  const raw = els.jsonlTextarea.value.replace(/\r\n?/g, "\n");
+  const lines = raw.split("\n");
+  const nextEntries = [];
+  const lineUids = [];
+  const cursorLine = getCursorLineIndex(els.jsonlTextarea);
+  let cursorUid = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) {
+      lineUids.push(null);
+      continue;
+    }
+    const uid = state.nextUid++;
+    lineUids.push(uid);
+    if (i === cursorLine) cursorUid = uid;
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (err) {
+      nextEntries.push({
+        uid,
+        ok: false,
+        raw: trimmed,
+        error: `第 ${i + 1} 行 JSON 语法错误: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      continue;
+    }
+    try {
+      const record = validateJsonlRecord(parsed, i + 1);
+      const draft = foldDataUrls
+        ? collapseDraftFields(record)
+        : collapseDraftFieldsKeepingRaw(record);
+      nextEntries.push({ uid, ok: true, raw: trimmed, draft });
+    } catch (err) {
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const draftSource = {
+          id: typeof parsed.id === "string" ? parsed.id : "",
+          type: VALID_TYPES.has(parsed.type) ? parsed.type : "single",
+          question: typeof parsed.question === "string" ? parsed.question : "",
+          choices: Array.isArray(parsed.choices) ? parsed.choices.map(String) : ["", ""],
+          answer: parsed.answer,
+          category: typeof parsed.category === "string" ? parsed.category : "",
+          hints: Array.isArray(parsed.hints) ? parsed.hints.map(String) : undefined,
+          explanation: typeof parsed.explanation === "string" ? parsed.explanation : undefined,
+          review: typeof parsed.review === "string" ? parsed.review : undefined,
+          source: typeof parsed.source === "string" ? parsed.source : undefined,
+          tags: Array.isArray(parsed.tags) ? parsed.tags.map(String) : undefined,
+          duplicates: parsed.duplicates,
+          examOnly: parsed.examOnly,
+          altAnswers: parsed.altAnswers,
+        };
+        nextEntries.push({
+          uid,
+          ok: true,
+          raw: trimmed,
+          draft: foldDataUrls ? collapseDraftFields(draftSource) : collapseDraftFieldsKeepingRaw(draftSource),
+        });
+      } else {
+        nextEntries.push({
+          uid,
+          ok: false,
+          raw: trimmed,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+  }
+
+  state.entries = nextEntries;
+  state.jsonlLineUids = lineUids;
+  if (cursorUid) {
+    state.selectedUid = cursorUid;
+  } else if (nextEntries.length > 0) {
+    const nearest = lineUids.find((u) => u !== null);
+    state.selectedUid = nearest ?? nextEntries[0].uid;
+  } else {
+    state.selectedUid = 0;
+  }
+}
+
+function collapseDraftFieldsKeepingRaw(record) {
+  return {
+    id: record.id ?? "",
+    type: record.type ?? "single",
+    question: record.question ?? "",
+    choices: Array.isArray(record.choices) ? [...record.choices] : [],
+    answerObj: Array.isArray(record.answer) ? [...record.answer].sort((a, b) => a - b) : [0],
+    answerSubj: typeof record.answer === "string" ? record.answer : "",
+    category: record.category ?? "",
+    hints: Array.isArray(record.hints) ? [...record.hints] : [],
+    explanation: record.explanation ?? "",
+    review: record.review ?? "",
+    source: record.source ?? "",
+    tagsText: Array.isArray(record.tags) ? record.tags.join(", ") : "",
+    duplicates: record.duplicates !== undefined ? String(record.duplicates) : "",
+    examOnly: Boolean(record.examOnly),
+    altAnswersText: formatAltAnswersForEditRaw(record),
+  };
+}
+
+function formatAltAnswersForEditRaw(record) {
+  if (!Array.isArray(record.altAnswers) || record.altAnswers.length === 0) return "";
+  if (isSubjectiveType(record.type)) return record.altAnswers.map(String).join("\n");
+  return record.altAnswers.map((indices) => indices.map((i) => choiceKey(i)).join(",")).join("\n");
+}
+
+function renderJsonlGutterAndErrors() {
+  const lines = els.jsonlTextarea.value.split("\n");
+  const cursorLine = getCursorLineIndex(els.jsonlTextarea);
+  const idCounts = computeIdCounts();
+  const entryByUid = new Map(state.entries.map((e) => [e.uid, e]));
+  const errItems = [];
+
+  const gutterFrag = document.createDocumentFragment();
+  let nonEmptyCount = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const uid = state.jsonlLineUids[i] ?? null;
+    const entry = uid !== null ? entryByUid.get(uid) : null;
+    let hasErr = false;
+    if (entry) {
+      nonEmptyCount += 1;
+      const check = validateEntry(entry, nonEmptyCount - 1, idCounts);
+      if (!check.valid) {
+        hasErr = true;
+        errItems.push({ lineIdx: i, msg: `第 ${i + 1} 行：${check.errors.join("；")}` });
+      }
+    }
+    const ln = document.createElement("div");
+    ln.className = "jsonl-gutter-line";
+    if (i === cursorLine) ln.classList.add("is-active");
+    if (hasErr) ln.classList.add("is-error");
+    ln.textContent = hasErr ? `•${i + 1}` : String(i + 1);
+    gutterFrag.appendChild(ln);
+  }
+  els.jsonlGutter.replaceChildren(gutterFrag);
+  els.jsonlModeBadge.textContent =
+    errItems.length > 0 ? `${nonEmptyCount} 题 · ${errItems.length} 处错误` : `${nonEmptyCount} 题`;
+  els.jsonlModeBadge.className = errItems.length > 0 ? "badge badge-err" : "badge badge-ok";
+
+  if (errItems.length === 0) {
+    els.jsonlErrorList.hidden = true;
+    els.jsonlErrorList.replaceChildren();
+    return;
+  }
+  els.jsonlErrorList.hidden = false;
+  const errFrag = document.createDocumentFragment();
+  for (const item of errItems) {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jsonl-error-item";
+    btn.textContent = item.msg;
+    btn.addEventListener("click", () => jumpToJsonlLine(item.lineIdx));
+    li.appendChild(btn);
+    errFrag.appendChild(li);
+  }
+  els.jsonlErrorList.replaceChildren(errFrag);
+}
+
+function applyEditorModeDom(nextMode) {
+  if (nextMode === "jsonl") {
+    state.editorMode = "jsonl";
+    els.tabVisual.setAttribute("aria-selected", "false");
+    els.tabVisual.tabIndex = -1;
+    els.tabJsonl.setAttribute("aria-selected", "true");
+    els.tabJsonl.tabIndex = 0;
+    els.panelVisual.hidden = true;
+    els.panelJsonl.hidden = false;
+    syncTextareaFromEntries(true);
+    renderItemStrip();
+    renderPreviewAndValidation();
+  } else {
+    clearTimeout(state.jsonlSyncTimer);
+    if (state.editorMode === "jsonl") {
+      syncEntriesFromTextarea(true);
+    }
+    state.editorMode = "visual";
+    els.tabJsonl.setAttribute("aria-selected", "false");
+    els.tabJsonl.tabIndex = -1;
+    els.tabVisual.setAttribute("aria-selected", "true");
+    els.tabVisual.tabIndex = 0;
+    els.panelJsonl.hidden = true;
+    els.panelVisual.hidden = false;
+    renderAll();
+  }
+}
+
+function switchEditorMode(nextMode, routeFocus = true) {
+  if (nextMode === state.editorMode) return;
+  const focusTarget = () => {
+    if (!routeFocus) return;
+    if (nextMode === "jsonl") {
+      els.jsonlTextarea.focus?.();
+    } else {
+      const entry = getSelectedEntry();
+      if (entry && !entry.ok) els.brokenRawInput.focus?.();
+      else els.fQuestion.focus?.();
+    }
+  };
+  if (typeof document.startViewTransition === "function") {
+    const t = document.startViewTransition(() => applyEditorModeDom(nextMode));
+    t.finished.finally(focusTarget);
+  } else {
+    applyEditorModeDom(nextMode);
+    focusTarget();
+  }
+}
+
 function renderAll() {
   renderItemStrip();
-  renderFormFromSelected();
+  if (state.editorMode === "jsonl") {
+    syncTextareaFromEntries(false);
+  } else {
+    renderFormFromSelected();
+  }
   renderPreviewAndValidation();
 }
 
@@ -1684,7 +2043,7 @@ els.dupBtn.addEventListener("click", () => {
   state.selectedUid = created.uid;
   renderAll();
   scheduleAutosave();
-  showToast("已复制题目");
+  showToast("已创建副本");
 });
 
 els.delBtn.addEventListener("click", () => {
@@ -1699,6 +2058,16 @@ els.delBtn.addEventListener("click", () => {
   renderAll();
   scheduleAutosave();
   showToast("已删除题目");
+});
+
+els.prevItemBtn.addEventListener("click", () => {
+  const idx = state.entries.findIndex((e) => e.uid === state.selectedUid);
+  if (idx > 0) selectEntryByUid(state.entries[idx - 1].uid);
+});
+
+els.nextItemBtn.addEventListener("click", () => {
+  const idx = state.entries.findIndex((e) => e.uid === state.selectedUid);
+  if (idx !== -1 && idx < state.entries.length - 1) selectEntryByUid(state.entries[idx + 1].uid);
 });
 
 els.moveUpBtn.addEventListener("click", () => {
@@ -1735,8 +2104,79 @@ els.reparseBtn.addEventListener("click", () => {
   showToast("已恢复为表单编辑");
 });
 
-// Import / Export / Copy buttons
-els.importBtn.addEventListener("click", () => els.fileInput.click());
+// Action menus (导入 ▾ / 输出 ▾): native <details> with click-outside, Escape, and arrow-key support
+const actionMenus = [els.importMenu, els.outputMenu];
+
+function closeActionMenus(except = null) {
+  for (const menu of actionMenus) {
+    if (menu !== except && menu.open) menu.open = false;
+  }
+}
+
+function getMenuItems(menu) {
+  return Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []).filter((el) => !el.disabled);
+}
+
+for (const menu of actionMenus) {
+  const trigger = menu.querySelector?.("summary");
+  menu.addEventListener("toggle", () => {
+    if (menu.open) closeActionMenus(menu);
+  });
+  trigger?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!menu.open) {
+        closeActionMenus(menu);
+        menu.open = true;
+      }
+      getMenuItems(menu)[0]?.focus?.();
+    } else if (e.key === "Escape" && menu.open) {
+      e.preventDefault();
+      menu.open = false;
+    }
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (!menu.open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      menu.open = false;
+      trigger?.focus?.();
+      return;
+    }
+    const items = getMenuItems(menu);
+    if (items.length === 0) return;
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      items[(idx + 1) % items.length]?.focus?.();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % items.length]?.focus?.();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0]?.focus?.();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1]?.focus?.();
+    }
+  });
+}
+
+if (typeof document.addEventListener === "function") {
+  document.addEventListener("click", (e) => {
+    for (const menu of actionMenus) {
+      if (menu.open && !menu.contains?.(e.target)) {
+        menu.open = false;
+      }
+    }
+  });
+}
+
+// Import / Output menu buttons
+els.importBtn.addEventListener("click", () => {
+  closeActionMenus();
+  els.fileInput.click();
+});
 els.fileInput.addEventListener("change", () => {
   const file = els.fileInput.files?.[0];
   els.fileInput.value = "";
@@ -1752,6 +2192,7 @@ els.fileInput.addEventListener("change", () => {
 });
 
 els.pasteBtn.addEventListener("click", () => {
+  closeActionMenus();
   els.pasteInput.value = "";
   openDialog(els.pasteDialog);
   els.pasteInput.focus();
@@ -1766,35 +2207,51 @@ els.pasteReplaceBtn.addEventListener("click", () => {
   closeDialog(els.pasteDialog);
 });
 
-els.exportBtn.addEventListener("click", () => {
+els.copyLineJsonlBtn.addEventListener("click", () => {
+  closeActionMenus();
+  const entry = getSelectedEntry();
+  if (!entry) {
+    showToast("当前没有可复制的题目", true);
+    return;
+  }
+  const { jsonLine, valid } = validateEntry(entry, 0, computeIdCounts());
+  if (!valid) showToast("注意：当前题仍有校验错误", true);
+  void copyText(`${jsonLine}\n`, "该行 JSONL");
+});
+
+els.copyAllJsonlBtn.addEventListener("click", () => {
+  closeActionMenus();
   if (state.entries.length === 0) {
-    showToast("当前没有可导出的题目", true);
+    showToast("当前没有可复制的题目", true);
+    return;
+  }
+  const { content, errors } = buildExportJsonl(state.entries);
+  if (errors.length > 0) showToast(`注意：${errors.length} 题校验未通过`, true);
+  void copyText(content, `全部 JSONL（${state.entries.length} 题）`);
+});
+
+els.exportBtn.addEventListener("click", () => {
+  closeActionMenus();
+  if (state.entries.length === 0) {
+    showToast("当前没有可下载的题目", true);
     return;
   }
   const { content, errors } = buildExportJsonl(state.entries);
   if (errors.length > 0) {
-    showToast(`存在 ${errors.length} 处校验错误，已仍导出供修复`, true);
+    showToast(`存在 ${errors.length} 处校验错误，已仍下载供修复`, true);
   }
   downloadTextFile(content, "qbank-edited.jsonl");
 });
 
-els.copyOneBtn.addEventListener("click", () => {
-  const entry = getSelectedEntry();
-  if (!entry) return;
-  const { jsonLine, valid } = validateEntry(entry, 0, computeIdCounts());
-  if (!valid) showToast("注意：当前题仍有校验错误", true);
-  void copyText(`\`\`\`qbank\n${jsonLine}\n\`\`\`\n`, "单题 ```qbank 块");
-});
-
-els.copyAllBtn.addEventListener("click", () => {
-  if (state.entries.length === 0) return;
+els.copyMdBlockBtn.addEventListener("click", () => {
+  closeActionMenus();
+  if (state.entries.length === 0) {
+    showToast("当前没有可复制的题目", true);
+    return;
+  }
   const { content, errors } = buildExportJsonl(state.entries);
   if (errors.length > 0) showToast(`注意：${errors.length} 题校验未通过`, true);
-  void copyText(`\`\`\`qbank\n${content}\`\`\`\n`, `整库 qbank 块（${state.entries.length} 题）`);
-});
-
-els.copyRawLineBtn.addEventListener("click", () => {
-  void copyText(`${els.rawJsonlCode.textContent}\n`, "单行 JSONL");
+  void copyText(`\`\`\`qbank\n${content}\`\`\`\n`, `Markdown 代码块（${state.entries.length} 题）`);
 });
 
 els.clearDraftBtn.addEventListener("click", () => {
@@ -2083,7 +2540,75 @@ window.addEventListener("drop", (e) => {
   reader.readAsText(file, "utf-8");
 });
 
+// Mode tabs (Visual ⇄ JSONL source) + accessible arrow-key tab navigation
+els.tabVisual.addEventListener("click", () => switchEditorMode("visual", true));
+els.tabJsonl.addEventListener("click", () => switchEditorMode("jsonl", true));
+for (const tab of [els.tabVisual, els.tabJsonl]) {
+  tab.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const target =
+        e.key === "Home"
+          ? "visual"
+          : e.key === "End"
+            ? "jsonl"
+            : state.editorMode === "visual"
+              ? "jsonl"
+              : "visual";
+      switchEditorMode(target, false);
+      (target === "visual" ? els.tabVisual : els.tabJsonl).focus?.();
+    }
+  });
+}
+
+els.jsonlFoldFigs.addEventListener("change", () => {
+  if (state.editorMode !== "jsonl") return;
+  syncEntriesFromTextarea(els.jsonlFoldFigs.checked);
+  syncTextareaFromEntries(true);
+  renderItemStrip();
+  renderPreviewAndValidation();
+});
+
+els.jsonlLocateBtn.addEventListener("click", () => {
+  const lineIdx = state.jsonlLineUids.indexOf(state.selectedUid);
+  if (lineIdx >= 0) jumpToJsonlLine(lineIdx);
+});
+
+els.jsonlTextarea.addEventListener("scroll", () => {
+  els.jsonlGutter.scrollTop = els.jsonlTextarea.scrollTop;
+});
+
+function syncCursorPreviewFromJsonl() {
+  const lineIdx = getCursorLineIndex(els.jsonlTextarea);
+  const uid = state.jsonlLineUids[lineIdx] ?? null;
+  if (uid !== null && uid !== state.selectedUid) {
+    state.selectedUid = uid;
+    renderItemStrip();
+    renderPreviewAndValidation();
+  }
+  renderJsonlGutterAndErrors();
+}
+
+els.jsonlTextarea.addEventListener("click", syncCursorPreviewFromJsonl);
+els.jsonlTextarea.addEventListener("keyup", syncCursorPreviewFromJsonl);
+els.jsonlTextarea.addEventListener("input", () => {
+  clearTimeout(state.jsonlSyncTimer);
+  state.jsonlSyncTimer = window.setTimeout(() => {
+    syncEntriesFromTextarea(false);
+    renderItemStrip();
+    renderJsonlGutterAndErrors();
+    renderPreviewAndValidation();
+    scheduleAutosave();
+  }, 120);
+});
+
 // Boot
 buildRichToolbars();
 loadInitialDraft();
 renderAll();
+// Re-render preview once page finishes loading if KaTeX arrived late (e.g. deferred/cached).
+if (!isKatexAvailable() && typeof window !== "undefined") {
+  window.addEventListener("load", () => {
+    renderPreviewAndValidation();
+  });
+}

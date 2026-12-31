@@ -6,13 +6,39 @@
     </div>
     <div class="editor-actions">
       <input id="jsonl-file-input" type="file" accept=".jsonl,.txt,application/x-ndjson,text/plain" hidden />
-      <button type="button" class="btn" id="import-jsonl-btn">导入 .jsonl</button>
-      <button type="button" class="btn" id="paste-jsonl-btn">粘贴导入</button>
-      <button type="button" class="btn" id="new-item-btn">新建题目</button>
-      <button type="button" class="btn" id="copy-qbank-one-btn">复制单题 qbank</button>
-      <button type="button" class="btn" id="copy-qbank-all-btn">复制整库 qbank</button>
-      <button type="button" class="btn btn-primary" id="export-jsonl-btn">导出 .jsonl</button>
-      <button type="button" class="btn" id="clear-draft-btn">清空草稿</button>
+      <div class="action-group" role="group" aria-label="草稿操作">
+        <button type="button" class="btn" id="new-item-btn">新建题目</button>
+        <button type="button" class="btn" id="clear-draft-btn">清空草稿</button>
+      </div>
+
+      <details class="action-menu" id="import-menu">
+        <summary class="btn action-menu-trigger" aria-haspopup="menu" aria-controls="import-menu-panel">
+          <span>导入</span>
+          <span class="menu-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="action-menu-panel" id="import-menu-panel" role="menu" aria-label="导入 JSONL">
+          <button type="button" role="menuitem" class="action-menu-item" id="import-jsonl-btn">打开 .jsonl 文件</button>
+          <button type="button" role="menuitem" class="action-menu-item" id="paste-jsonl-btn">粘贴文本导入</button>
+          <p class="action-menu-note">兼容 .jsonl / .jsonl.txt 与 <code>```qbank</code> 围栏</p>
+        </div>
+      </details>
+
+      <details class="action-menu" id="output-menu">
+        <summary class="btn btn-primary action-menu-trigger" aria-haspopup="menu" aria-controls="output-menu-panel">
+          <span>输出</span>
+          <span class="menu-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="action-menu-panel action-menu-panel-end" id="output-menu-panel" role="menu" aria-label="输出 JSONL">
+          <div class="action-menu-group-label" role="presentation">复制</div>
+          <button type="button" role="menuitem" class="action-menu-item" id="copy-line-jsonl-btn">复制该行 JSONL</button>
+          <button type="button" role="menuitem" class="action-menu-item" id="copy-all-jsonl-btn">复制全部 JSONL</button>
+          <div class="action-menu-sep" role="separator"></div>
+          <div class="action-menu-group-label" role="presentation">下载</div>
+          <button type="button" role="menuitem" class="action-menu-item" id="export-jsonl-btn">下载 .jsonl</button>
+          <div class="action-menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" class="action-menu-item action-menu-item-muted" id="copy-md-block-btn">复制为 Markdown 代码块</button>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -20,17 +46,30 @@
     <div class="item-strip" id="item-strip" role="tablist"></div>
   </section>
 
+  <div class="editor-mode-bar">
+    <div class="mode-tabs" role="tablist" aria-label="编辑模式">
+      <button type="button" role="tab" class="mode-tab" id="tab-visual" aria-selected="true" tabindex="0">可视化表单</button>
+      <button type="button" role="tab" class="mode-tab" id="tab-jsonl" aria-selected="false" tabindex="-1">JSONL 源码</button>
+    </div>
+    <span class="field-hint">随时双向切换 · 自动保留配图槽、坏行与当前光标所在题</span>
+  </div>
+
   <div class="editor-grid">
-    <section class="editor-pane" aria-label="题目结构化编辑">
+    <section class="editor-pane" aria-label="题目编辑区">
+      <div id="panel-visual" class="mode-panel" role="tabpanel" aria-labelledby="tab-visual">
       <div class="pane-head">
         <div class="pane-title-row">
+          <div class="item-nav-group" role="group" aria-label="切换题目">
+            <button type="button" class="btn btn-sm" id="prev-item-btn" title="切换到上一题">‹ 上一题</button>
+            <button type="button" class="btn btn-sm" id="next-item-btn" title="切换到下一题">下一题 ›</button>
+          </div>
           <span class="pane-title" id="active-item-label">题目编辑</span>
           <span class="badge" id="active-item-badge">未选择</span>
         </div>
         <div class="pane-head-actions">
-          <button type="button" class="btn btn-sm" id="move-up-btn" title="上移">↑</button>
-          <button type="button" class="btn btn-sm" id="move-down-btn" title="下移">↓</button>
-          <button type="button" class="btn btn-sm" id="dup-item-btn">复制</button>
+          <button type="button" class="btn btn-sm" id="move-up-btn" title="调整题目顺序：上移一位">上移</button>
+          <button type="button" class="btn btn-sm" id="move-down-btn" title="调整题目顺序：下移一位">下移</button>
+          <button type="button" class="btn btn-sm" id="dup-item-btn" title="克隆当前题目并生成新题号">创建副本</button>
           <button type="button" class="btn btn-sm btn-danger" id="del-item-btn">删除</button>
         </div>
       </div>
@@ -175,6 +214,39 @@
           </div>
         </details>
       </form>
+      </div>
+
+      <div id="panel-jsonl" class="mode-panel" role="tabpanel" aria-labelledby="tab-jsonl" hidden>
+        <div class="pane-head">
+          <div class="pane-title-row">
+            <span class="pane-title">JSONL 源码编辑（每行一题）</span>
+            <span class="badge" id="jsonl-mode-badge">0 行</span>
+          </div>
+          <div class="pane-head-actions">
+            <label class="check-line">
+              <input id="jsonl-fold-figs" type="checkbox" checked />
+              <span>折叠配图 (fig:N)</span>
+            </label>
+            <button type="button" class="btn btn-sm" id="jsonl-locate-btn">定位当前题</button>
+          </div>
+        </div>
+        <div class="jsonl-editor-shell">
+          <div class="jsonl-gutter" id="jsonl-gutter" aria-hidden="true"></div>
+          <label for="jsonl-editor-textarea" class="visually-hidden">JSONL 源码编辑器</label>
+          <textarea
+            id="jsonl-editor-textarea"
+            class="jsonl-editor-textarea mono"
+            rows="22"
+            spellcheck="false"
+            wrap="off"
+            placeholder='每行一个 JSON 对象：{"id":"q-0001","type":"single","question":"...","choices":["A","B"],"answer":[0],"category":""}'
+          ></textarea>
+        </div>
+        <p class="field-hint jsonl-editor-hint">
+          移动光标到任意行，右侧立即预览对应题目与校验结果；切回「可视化表单」自动选中光标所在题。坏行不会丢失。
+        </p>
+        <ul class="jsonl-error-list" id="jsonl-error-list" hidden></ul>
+      </div>
     </section>
 
     <aside class="preview-pane" aria-label="实时预览与校验">
@@ -189,6 +261,10 @@
         <label><input type="checkbox" id="pv-review" checked />复盘</label>
       </div>
       <div class="validation-box" id="validation-box" hidden></div>
+      <div class="katex-missing-banner" id="katex-missing-banner" hidden>
+        ⚠ KaTeX 渲染脚本未加载（<code>./assets/katex/katex.min.js</code>），当前公式仅以原文显示。请刷新页面或确认通过本地 HTTP 服务打开 <code>dist/qbank-editor/</code>。
+      </div>
+      <p class="field-hint preview-click-hint">点击预览中的题干 / 选项 / 表格 / 配图 / 解析，可直接跳转左侧编辑</p>
       <div class="shirone-tool-qsearch preview-card-host" id="preview-host"></div>
 
       <details class="raw-jsonl-details" id="raw-jsonl-details">
@@ -196,9 +272,6 @@
           <span>单行 JSONL 输出（已自动转义并展开配图）</span>
           <span class="badge" id="raw-bytes-badge">0 B</span>
         </summary>
-        <div class="raw-jsonl-actions">
-          <button type="button" class="btn btn-sm" id="copy-raw-line-btn">复制此行 JSONL</button>
-        </div>
         <pre class="raw-jsonl-pre"><code id="raw-jsonl-code"></code></pre>
       </details>
     </aside>
@@ -356,14 +429,14 @@
     </div>
   </dialog>
 
-  <!-- Paste JSONL / ```qbank dialog -->
+  <!-- Paste JSONL dialog (also accepts ```qbank fences) -->
   <dialog class="editor-dialog" id="paste-dialog" aria-labelledby="paste-dialog-title">
     <div class="dialog-head">
-      <h2 id="paste-dialog-title">粘贴 JSONL / ```qbank 块导入</h2>
+      <h2 id="paste-dialog-title">粘贴 JSONL 导入</h2>
       <button type="button" class="btn btn-sm" id="paste-dialog-cancel">关闭</button>
     </div>
     <div class="dialog-body">
-      <p class="field-hint">支持直接粘贴标准 UTF-8 JSONL 行、课程站导出的错题 .jsonl，或带 <code>```qbank</code> 围栏的代码块。损坏行会保留原文并标红供原地修复。</p>
+      <p class="field-hint">支持直接粘贴标准 UTF-8 JSONL 行、课程站下载的错题 .jsonl；向下兼容 <code>```qbank</code> 围栏代码块。损坏行会保留原文并标红供原地修复。</p>
       <textarea id="paste-jsonl-input" class="field-textarea mono" rows="10" spellcheck="false" placeholder='{"id":"demo-1","type":"single","question":"...","choices":["A","B"],"answer":[0],"category":""}'></textarea>
     </div>
     <div class="dialog-foot">
