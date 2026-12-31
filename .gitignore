@@ -63,6 +63,18 @@
 !/tools/qbank-search/web/fragment.html
 !/tools/qbank-search/web/rich.js
 !/tools/qbank-search/web/tool.css
+!/tools/qbank-stage/LICENSE
+!/tools/qbank-stage/README.md
+!/tools/qbank-stage/package.json
+!/tools/qbank-stage/pnpm-lock.yaml
+!/tools/qbank-stage/scripts/build.ts
+!/tools/qbank-stage/test/qbank-stage.test.ts
+!/tools/qbank-stage/tool.json
+!/tools/qbank-stage/web/fragment.html
+!/tools/qbank-stage/web/qbank-stage.css
+!/tools/qbank-stage/web/stage-core.js
+!/tools/qbank-stage/web/stage-ui.js
+!/tools/qbank-stage/web/standalone.css
 
 # ---- questions ----
 !/questions/01-example.md

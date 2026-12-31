@@ -1,0 +1,19 @@
+{
+  "name": "qbank-stage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-coupling site-root JSONL staging area (standalone tool page + embeddable ES module / IIFE / CSS) reusing qbank-search's validateJsonlRecord.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "test": "node --test test/qbank-stage.test.ts"
+  },
+  "devDependencies": {
+    "qbank-search": "file:../qbank-search",
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}

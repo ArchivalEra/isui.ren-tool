@@ -1,0 +1,33 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      qbank-search:
+        specifier: file:../qbank-search
+        version: file:../qbank-search
+      shirone-reader:
+        specifier: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
+        version: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
+
+packages:
+
+  qbank-search@file:../qbank-search:
+    resolution: {directory: ../qbank-search, type: directory}
+    engines: {node: '>=22.6'}
+    hasBin: true
+
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz:
+    resolution: {integrity: sha512-a5KjXuec0Q1heCn0oSnAQjS3n2kBm7wWKNLqyE+LG/y0LW71+u6MHl6xsmUpoi2i9bXypBzwCwTfqsYX04o7MA==, tarball: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz}
+    version: 0.1.0
+
+snapshots:
+
+  qbank-search@file:../qbank-search: {}
+
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz: {}
