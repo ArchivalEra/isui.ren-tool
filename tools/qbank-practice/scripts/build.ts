@@ -78,14 +78,14 @@ function build(): void {
 
   const coreSrc = buildCoreSource();
   const exportsList =
-    "createQbankPractice, isToolShell, isObjectiveCorrect, sameIndexSet, isCatalogLink, stripIndexFields, fnv1aHash, computeStats, buildJsonl, buildProgressKey, buildModeKey, normalizeSiteRoot";
+    "createQbankPractice, shouldAutoMountPractice, getPracticeDirective, isToolShell, normalizeMode, isObjectiveCorrect, sameIndexSet, isCatalogLink, stripIndexFields, fnv1aHash, computeStats, buildJsonl, buildProgressKey, buildModeKey, normalizeSiteRoot";
 
   // 1. Embeddable ES module
   const esmBundle = `// qbank-practice ES module (zero runtime dependencies)\n${coreSrc}\nexport { ${exportsList} };\n`;
   fs.writeFileSync(path.join(outDir, "qbank-practice.js"), esmBundle, "utf8");
 
-  // 2. Embeddable IIFE (window.QbankPractice + opt-in auto-init via data-qbank-practice-auto, skipped on tool shells)
-  const iifeBundle = `(() => {\n"use strict";\n${coreSrc}\nconst api = { ${exportsList} };\nglobalThis.QbankPractice = api;\nconst cur = typeof document !== "undefined" ? document.currentScript : null;\nconst body = typeof document !== "undefined" ? document.body : null;\nconst autoEl = cur && cur.hasAttribute("data-qbank-practice-auto") ? cur : (body && body.hasAttribute("data-qbank-practice-auto") ? body : null);\nif (autoEl && !globalThis.qbankPractice && !isToolShell(document)) {\n  const mountSel = autoEl.getAttribute("data-header-mount") || ".top-bar-right";\n  globalThis.qbankPractice = createQbankPractice({\n    siteRoot: autoEl.getAttribute("data-site-root") || (body && body.getAttribute("data-site-root")) || "/",\n    downloadPrefix: autoEl.getAttribute("data-download-prefix") || "",\n    headerMount: mountSel ? document.querySelector(mountSel) : null,\n  });\n}\n})();\n`;
+  // 2. Embeddable IIFE (window.QbankPractice + opt-in auto-init via data-qbank-practice-auto)
+  const iifeBundle = `(() => {\n"use strict";\n${coreSrc}\nconst api = { ${exportsList} };\nglobalThis.QbankPractice = api;\nconst cur = typeof document !== "undefined" ? document.currentScript : null;\nconst body = typeof document !== "undefined" ? document.body : null;\nconst autoEl = cur && cur.hasAttribute("data-qbank-practice-auto") ? cur : (body && body.hasAttribute("data-qbank-practice-auto") ? body : null);\nif (autoEl && !globalThis.qbankPractice) {\n  const force = autoEl.hasAttribute("data-force");\n  if (force || shouldAutoMountPractice(document)) {\n    const mountSel = autoEl.getAttribute("data-header-mount") || ".top-bar-right";\n    globalThis.qbankPractice = createQbankPractice({\n      siteRoot: autoEl.getAttribute("data-site-root") || (body && body.getAttribute("data-site-root")) || "/",\n      downloadPrefix: autoEl.getAttribute("data-download-prefix") || "",\n      headerMount: mountSel ? document.querySelector(mountSel) : null,\n      force,\n    });\n  }\n}\n})();\n`;
   fs.writeFileSync(path.join(outDir, "qbank-practice.iife.js"), iifeBundle, "utf8");
 
   // 3. Embeddable stylesheet

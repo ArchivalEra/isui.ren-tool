@@ -5,7 +5,7 @@
 ## Install (GitHub Release tarball)
 
 ```bash
-pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.0/qbank-practice-0.1.0.tgz
+pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.1/qbank-practice-0.1.1.tgz
 ```
 
 ## 产物（`dist/`）
@@ -27,7 +27,8 @@ pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-pr
   const practice = createQbankPractice({
     siteRoot: document.body.dataset.siteRoot || "/S26-1_202703",
     headerMount: document.querySelector(".top-bar-right"),
-    stage: window.qbankStage, // 可选；未传且无 globalThis.qbankStage 时自动隐藏暂存按钮
+    // 可选：传 stage: null 显式禁用暂存；不传或为 undefined 时动态读取 globalThis.qbankStage（打开菜单时自动刷新）。
+    stage: window.qbankStage,
   });
 
   // SPA 路由切换后调用：
@@ -40,11 +41,17 @@ pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-pr
 
 ## 三级渐进兼容
 
-1. **`qbank-search` 模式**（页内有 `.shirone-tool-qsearch`）：监听 `qbank:bank-change` / `qbank:results-rendered`，增强 `.card[data-qid]`，屏蔽剧透，排除目录链接项。
+1. **`qbank-search` 模式**（页内有 `.shirone-tool-qsearch`）：监听 `qbank:bank-change` / `qbank:results-rendered`，增强 `.card[data-qid]`，屏蔽剧透，排除目录链接项（即使页面带 `data-slash-owner="tool"` 也会自动挂载）。
 2. **课程页富题卡模式**（页内有 `<script type="application/json" class="qbank-record">`）：启用完整 `0/N` 进度、单选/多选/判断即判分、主观自评、单题/整页/错题复制下载 JSONL 与可选暂存。
 3. **旧课程页降级模式**（仅有 `<details data-answer>`）：优雅降级为「隐藏 / 收起 / 展开全部答案」控制，隐藏判分/导出/暂存按钮，零报错。
 
-工具页（`data-slash-owner="tool"` 或 `data-shell-mode="tool"`）默认不自动挂载。
+## 挂载控制（优先认 `data-qbank-practice`）
+
+- `data-qbank-practice="off"`：强制不挂载（优先级最高，可用于任意页面）。
+- `data-qbank-practice="on"`（或 IIFE `<script data-qbank-practice-auto data-force>`）：强制挂载。
+- 未设置时：存在 `.shirone-tool-qsearch` 则挂载；其余带 `data-slash-owner="tool"`（`shirone-reader` 快捷键兼容回退）的工具页（如 `qbank-editor`、`qbank-stage`）默认不自动挂载。
+
+样式沿用 Material 3 官方标准 `--md-sys-color-*` 变量。
 
 ## License
 

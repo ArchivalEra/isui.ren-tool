@@ -62,11 +62,11 @@
     },
     "qbank_practice": {
       "name": "qbank-practice 练习模式运行时",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "qbank-practice/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.0/qbank-practice-0.1.0.tgz",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.1/qbank-practice-0.1.1.tgz",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     }
   }

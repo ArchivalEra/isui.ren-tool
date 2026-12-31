@@ -20,7 +20,9 @@ import {
   isObjectiveCorrect,
   isSubjectiveRecord,
   isToolShell,
+  normalizeMode,
   normalizeSiteRoot,
+  shouldAutoMountPractice,
   stripIndexFields,
 } from "./practice-core.js";
 
@@ -114,14 +116,14 @@ export function createQbankPractice(options = {}) {
     options.siteRoot !== undefined ? options.siteRoot : doc?.body?.getAttribute?.("data-site-root") || "/",
   );
 
-  if (!doc || (!options.force && isToolShell(doc))) {
+  if (!doc || (!options.force && !shouldAutoMountPractice(doc))) {
     return makeNoopApi(siteRoot);
   }
 
   const storage = options.storage !== undefined ? options.storage : globalThis.localStorage ?? null;
   const copyFn = typeof options.copyFn === "function" ? options.copyFn : defaultCopyText;
   const downloadFn = typeof options.downloadFn === "function" ? options.downloadFn : defaultDownloadText;
-  const hasExplicitStage = Object.prototype.hasOwnProperty.call(options, "stage");
+  const hasExplicitStage = options.stage !== undefined;
   const resolveStage = () => {
     const s = hasExplicitStage ? options.stage : globalThis.qbankStage;
     return s && typeof s.stage === "function" ? s : null;
@@ -592,8 +594,8 @@ export function createQbankPractice(options = {}) {
   }
 
   function applyMode(mode, persist = true) {
-    let next = VALID_MODES.includes(mode) ? mode : isQsearchPage || isLegacyOnly ? "collapsed" : "practice";
-    if (isLegacyOnly && next === "practice") next = "collapsed";
+    const scope = isQsearchPage ? "qsearch" : "article";
+    const next = normalizeMode(mode, scope, isLegacyOnly);
     currentMode = next;
 
     if (persist && storage && typeof storage.setItem === "function") {
@@ -736,11 +738,11 @@ export function createQbankPractice(options = {}) {
   }
 
   function loadSavedMode(scope) {
-    const fallback = options.defaultMode || (scope === "qsearch" || isLegacyOnly ? "collapsed" : "practice");
+    const fallback = normalizeMode(options.defaultMode, scope, isLegacyOnly);
     if (!storage || typeof storage.getItem !== "function") return fallback;
     try {
       const v = storage.getItem(buildModeKey({ siteRoot, scope }));
-      if (VALID_MODES.includes(v)) return isLegacyOnly && v === "practice" ? "collapsed" : v;
+      if (VALID_MODES.includes(v)) return normalizeMode(v, scope, isLegacyOnly);
     } catch {
       // ignore
     }
@@ -810,6 +812,7 @@ export function createQbankPractice(options = {}) {
   const onCaretClick = (e) => {
     e.stopPropagation?.();
     const open = menuEl.hidden;
+    if (open) updateHeader();
     menuEl.hidden = !open;
     caretBtn.setAttribute("aria-expanded", String(open));
   };

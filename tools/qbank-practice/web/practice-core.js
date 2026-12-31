@@ -62,6 +62,48 @@ export function isToolShell(doc) {
 }
 
 /**
+ * Read explicit `data-qbank-practice="on"|"off"` directive if present.
+ * Prefers `qbank`'s own attribute over `shirone-reader`'s `data-slash-owner`.
+ */
+export function getPracticeDirective(doc) {
+  if (!doc) return "";
+  for (const el of [doc.body, doc.documentElement]) {
+    if (!el || typeof el.getAttribute !== "function") continue;
+    const raw = String(el.getAttribute("data-qbank-practice") || "").trim().toLowerCase();
+    if (raw === "on" || raw === "off") return raw;
+  }
+  return "";
+}
+
+/**
+ * Decide whether the practice runtime should mount on `doc`.
+ * - Explicit `data-qbank-practice="off"` always skips.
+ * - Explicit `data-qbank-practice="on"` always mounts.
+ * - Pages hosting `.shirone-tool-qsearch` always mount (even under `data-slash-owner="tool"`).
+ * - Other tool shells (`qbank-editor` / `qbank-stage` / generic tools) skip by default.
+ */
+export function shouldAutoMountPractice(doc) {
+  if (!doc) return false;
+  const directive = getPracticeDirective(doc);
+  if (directive === "off") return false;
+  if (directive === "on") return true;
+  if (typeof doc.querySelector === "function" && doc.querySelector(".shirone-tool-qsearch")) {
+    return true;
+  }
+  return !isToolShell(doc);
+}
+
+/**
+ * Normalize a practice mode for the current page scope and legacy fallback state.
+ */
+export function normalizeMode(candidate, scope, isLegacyOnly) {
+  const defaultForScope = scope === "qsearch" || isLegacyOnly ? "collapsed" : "practice";
+  const mode = VALID_MODES.includes(candidate) ? candidate : defaultForScope;
+  if (isLegacyOnly && mode === "practice") return "collapsed";
+  return mode;
+}
+
+/**
  * Detect subscription catalog link entries (excluded from practice counts).
  */
 export function isCatalogLink(rec) {

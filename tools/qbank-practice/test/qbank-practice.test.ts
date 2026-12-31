@@ -10,11 +10,14 @@ import {
   buildProgressKey,
   computeStats,
   fnv1aHash,
+  getPracticeDirective,
   isCatalogLink,
   isObjectiveCorrect,
   isToolShell,
+  normalizeMode,
   normalizeSiteRoot,
   sameIndexSet,
+  shouldAutoMountPractice,
   stripIndexFields,
 } from "../web/practice-core.js";
 
@@ -321,6 +324,25 @@ test("practice-core helpers handle scoring, altAnswers, catalog links, index str
   assert.match(buildModeKey({ siteRoot: "/S26-1_202703/", scope: "qsearch" }), /\/S26-1_202703:qsearch$/);
   assert.ok(fnv1aHash("abc").length > 0);
   assert.equal(isToolShell({ documentElement: { getAttribute: (k: string) => (k === "data-shell-mode" ? "tool" : null) }, body: null }), true);
+  assert.equal(normalizeMode("practice", "article", true), "collapsed");
+  assert.equal(normalizeMode("invalid", "qsearch", false), "collapsed");
+  assert.equal(normalizeMode("expanded", "article", true), "expanded");
+
+  // shouldAutoMountPractice: explicit directive wins, qsearch mounts under data-slash-owner="tool", other tools skip.
+  const qsearchToolDoc = makeDoc({ toolShell: true });
+  const qsRoot = makeEl("div");
+  qsRoot.classList.add("shirone-tool-qsearch");
+  qsearchToolDoc.body.appendChild(qsRoot);
+  assert.equal(shouldAutoMountPractice(qsearchToolDoc.doc), true);
+
+  qsearchToolDoc.body.setAttribute("data-qbank-practice", "off");
+  assert.equal(getPracticeDirective(qsearchToolDoc.doc), "off");
+  assert.equal(shouldAutoMountPractice(qsearchToolDoc.doc), false);
+
+  const editorToolDoc = makeDoc({ toolShell: true });
+  assert.equal(shouldAutoMountPractice(editorToolDoc.doc), false);
+  editorToolDoc.body.setAttribute("data-qbank-practice", "on");
+  assert.equal(shouldAutoMountPractice(editorToolDoc.doc), true);
 });
 
 test("built qbank-practice bundle ships ESM/IIFE/CSS with no inline staging, tool-shell guard, legacy fallback, SPA rescan/destroy, and full scoring", async () => {
@@ -343,12 +365,21 @@ test("built qbank-practice bundle ships ESM/IIFE/CSS with no inline staging, too
   const prevLoc = globalThis.location;
 
   try {
-    // 1. Tool shell does not auto-mount
+    // 1. Generic tool shell does not auto-mount, but qsearch page under data-slash-owner="tool" DOES mount.
     const toolEnv = makeDoc({ toolShell: true });
     globalThis.document = toolEnv.doc as unknown as Document;
     const noop = esm.createQbankPractice({ siteRoot: "/S26-1_202703" });
     assert.equal(noop.active, false);
     assert.equal(toolEnv.doc.listenerCount("click"), 0);
+
+    const qsEnv = makeDoc({ toolShell: true });
+    const qsEl = makeEl("div");
+    qsEl.classList.add("shirone-tool-qsearch");
+    qsEnv.body.appendChild(qsEl);
+    globalThis.document = qsEnv.doc as unknown as Document;
+    const qsInst = esm.createQbankPractice({ siteRoot: "/S26-1_202703" });
+    assert.equal(qsInst.active, true);
+    qsInst.destroy();
 
     // 2. Article rich mode (no stage mounted -> stage buttons gracefully hidden!)
     const art = makeDoc({ title: "第1讲练习 · S26" });
@@ -436,7 +467,35 @@ test("built qbank-practice bundle ships ESM/IIFE/CSS with no inline staging, too
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(JSON.parse(copied[0]).id, "a-1");
 
-    // 3. Stage buttons appear when globalThis.qbankStage is mounted
+    // 3. Stage buttons appear when globalThis.qbankStage is mounted LATE (even if `stage: undefined` was passed!)
+    const lateEnv = makeDoc({ title: "延迟暂存 · S26" });
+    globalThis.document = lateEnv.doc as unknown as Document;
+    const lateCard = makeCard({ id: "l-1", type: "single", question: "q", choices: ["A", "B"], answer: [0], category: "" }, 2);
+    lateEnv.body.appendChild(lateCard.card);
+    const lateInst = esm.createQbankPractice({
+      siteRoot: "/S26-1_202703",
+      headerMount,
+      storage: createMemoryStorage(),
+      stage: undefined,
+      instanceId: "late-stage",
+    });
+    assert.equal(lateInst.getHeaderElement()!.querySelector('[data-ans-act="stage-all"]')?.hidden, true);
+    const lateStaged: Array<{ ids: string[] }> = [];
+    (globalThis as { qbankStage?: unknown }).qbankStage = {
+      stage(recs: Array<{ id: string }>) {
+        lateStaged.push({ ids: recs.map((r) => r.id) });
+      },
+    };
+    // Opening the dropdown menu refreshes stage button visibility immediately.
+    const lateHeader = lateInst.getHeaderElement()!;
+    lateHeader.children[1].dispatchEvent({ type: "click", stopPropagation() {} });
+    assert.equal(lateHeader.querySelector('[data-ans-act="stage-all"]')?.hidden, false);
+    lateInst.destroy();
+
+    // Restore article doc for next checks
+    globalThis.document = art.doc as unknown as Document;
+
+    // Stage explicit `stage: null` stays hidden even when globalThis.qbankStage exists.
     const staged: Array<{ ids: string[]; src: string }> = [];
     (globalThis as { qbankStage?: unknown }).qbankStage = {
       stage(recs: Array<{ id: string }>, src: string) {
@@ -457,10 +516,21 @@ test("built qbank-practice bundle ships ESM/IIFE/CSS with no inline staging, too
     delete (globalThis as { qbankStage?: unknown }).qbankStage;
 
     // 4. SPA rescan onto a legacy page (only details[data-answer], no .qbank-record)
+    // Even with explicit defaultMode: "practice", legacy-only mode normalizes to "collapsed".
     art.body.children = [];
     const legacyDet = makeEl("details");
     legacyDet.setAttribute("data-answer", "");
     art.body.appendChild(legacyDet);
+    const legacyInst = esm.createQbankPractice({
+      siteRoot: "/S26-1_202703",
+      headerMount,
+      storage: createMemoryStorage(),
+      defaultMode: "practice",
+      instanceId: "legacy-default",
+    });
+    assert.equal(legacyInst.getMode(), "collapsed");
+    legacyInst.destroy();
+
     inst.rescan();
     assert.equal(inst.getHeaderElement()!.hidden, false);
     assert.equal(inst.getHeaderElement()!.querySelector('[data-ans-mode="practice"]')?.hidden, true);
