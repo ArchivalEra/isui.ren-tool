@@ -5,7 +5,7 @@
 ## Install (GitHub Release tarball)
 
 ```bash
-pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.1/qbank-practice-0.1.1.tgz
+pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz
 ```
 
 ## 产物（`dist/`）

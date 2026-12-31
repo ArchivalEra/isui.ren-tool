@@ -10,7 +10,7 @@
 ## Install (GitHub Release tarball)
 
 ```bash
-pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.0/qbank-editor-0.1.0.tgz
+pnpm add https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz
 ```
 
 ## Subpath Exports
