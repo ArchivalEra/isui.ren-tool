@@ -592,6 +592,160 @@ function syncAnswerSheetButton() {
   if (btn) btn.setAttribute("aria-pressed", String(state.answerSheetOpen));
 }
 
+let cancelActiveScroll = null;
+
+function cancelPendingScroll() {
+  if (typeof cancelActiveScroll === "function") {
+    const fn = cancelActiveScroll;
+    cancelActiveScroll = null;
+    fn();
+  }
+}
+
+function getScrollOffsetTop(el) {
+  let offset = 0;
+  try {
+    const cs = typeof window.getComputedStyle === "function" ? window.getComputedStyle(el) : null;
+    const margin = Number.parseFloat(cs?.scrollMarginTop || "0");
+    if (Number.isFinite(margin) && margin > 0) offset = Math.max(offset, margin);
+  } catch {
+    // ignore
+  }
+  return offset;
+}
+
+function scrollToTarget(target, opts = {}) {
+  if (!target) return;
+  cancelPendingScroll();
+
+  if (opts.focus !== false) {
+    target.setAttribute?.("tabindex", "-1");
+  }
+
+  const reducedMotion = Boolean(
+    typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)")?.matches,
+  );
+  const initialBehavior = reducedMotion ? "auto" : "smooth";
+
+  let cancelled = false;
+  let rafId = 0;
+  let settleTimer = 0;
+  let hardStopTimer = 0;
+  let ro = null;
+  let corrections = 0;
+  const maxCorrections = 2;
+
+  const userEvents = [
+    ["wheel", () => cleanup()],
+    ["touchstart", () => cleanup()],
+    [
+      "keydown",
+      (e) => {
+        const k = e?.key;
+        if (
+          k === "ArrowUp" ||
+          k === "ArrowDown" ||
+          k === "PageUp" ||
+          k === "PageDown" ||
+          k === "Home" ||
+          k === "End" ||
+          k === " "
+        ) {
+          cleanup();
+        }
+      },
+    ],
+  ];
+
+  const onScrollEnd = () => {
+    maybeCorrect("scrollend");
+  };
+
+  function cleanup() {
+    if (cancelled) return;
+    cancelled = true;
+    if (rafId && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    clearTimeout(settleTimer);
+    clearTimeout(hardStopTimer);
+    if (ro) {
+      ro.disconnect?.();
+      ro = null;
+    }
+    window.removeEventListener?.("scrollend", onScrollEnd);
+    for (const [evt, fn] of userEvents) {
+      window.removeEventListener?.(evt, fn);
+    }
+    if (cancelActiveScroll === cleanup) cancelActiveScroll = null;
+  }
+
+  function needsCorrection() {
+    if (typeof target.getBoundingClientRect !== "function") return false;
+    const expectedTop = getScrollOffsetTop(target);
+    const rect = target.getBoundingClientRect();
+    return Math.abs(rect.top - expectedTop) > 6;
+  }
+
+  function maybeCorrect(reason) {
+    if (cancelled || corrections >= maxCorrections) {
+      cleanup();
+      return;
+    }
+    if (reason === "scrollend" || needsCorrection()) {
+      if (needsCorrection()) {
+        corrections += 1;
+        target.scrollIntoView?.({ behavior: "auto", block: "start" });
+      }
+    }
+    if (reason === "scrollend" || corrections >= maxCorrections) {
+      clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(cleanup, 120);
+    }
+  }
+
+  function runInitialScroll() {
+    if (cancelled) return;
+    rafId = 0;
+    target.scrollIntoView?.({ behavior: initialBehavior, block: "start" });
+    if (opts.focus !== false) {
+      target.focus?.({ preventScroll: true });
+    }
+    // Schedule steady-state correction window to compensate for content-visibility: auto reflow.
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("scrollend", onScrollEnd, { once: true });
+      for (const [evt, fn] of userEvents) {
+        window.addEventListener(evt, fn, { passive: true });
+      }
+    }
+    const ResizeObs = globalThis.ResizeObserver || window.ResizeObserver;
+    const observeRoot = els.results || target.parentElement;
+    if (typeof ResizeObs === "function" && observeRoot) {
+      try {
+        ro = new ResizeObs(() => {
+          clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(() => maybeCorrect("resize"), 80);
+        });
+        ro.observe(observeRoot);
+      } catch {
+        ro = null;
+      }
+    }
+    settleTimer = window.setTimeout(() => maybeCorrect("idle"), 260);
+    hardStopTimer = window.setTimeout(cleanup, 1200);
+  }
+
+  cancelActiveScroll = cleanup;
+
+  if (typeof window.requestAnimationFrame === "function") {
+    rafId = window.requestAnimationFrame(runInitialScroll);
+  } else {
+    runInitialScroll();
+  }
+}
+
 function jumpToQuestionCard(itemId, matchIndex) {
   if (typeof matchIndex === "number" && matchIndex >= state.shownLimit) {
     state.shownLimit = Math.ceil((matchIndex + 1) / PAGE_SIZE) * PAGE_SIZE;
@@ -602,9 +756,6 @@ function jumpToQuestionCard(itemId, matchIndex) {
   if (jumpedCardEl && jumpedCardEl !== target) {
     jumpedCardEl.classList.remove("card-jump-highlight");
   }
-  target.setAttribute("tabindex", "-1");
-  target.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  target.focus?.({ preventScroll: true });
   target.classList.add("card-jump-highlight");
   jumpedCardEl = target;
   clearTimeout(jumpHighlightTimer);
@@ -612,6 +763,7 @@ function jumpToQuestionCard(itemId, matchIndex) {
     target.classList.remove("card-jump-highlight");
     if (jumpedCardEl === target) jumpedCardEl = null;
   }, 1600);
+  scrollToTarget(target);
 }
 
 function formatObjectiveSheetKey(item) {
@@ -673,6 +825,7 @@ function renderAnswerSheet() {
   const title = document.createElement("h2");
   title.id = "answer-sheet-title";
   title.className = "answer-sheet-title";
+  title.setAttribute("tabindex", "-1");
   title.textContent = "参考答案汇总";
   headingGroup.appendChild(title);
 
@@ -813,7 +966,10 @@ function toggleAnswerSheet(forceState) {
   syncAnswerSheetButton();
   renderAnswerSheet();
   if (next && els.answerSheet && !els.answerSheet.hidden) {
-    els.answerSheet.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    const titleEl = document.getElementById("answer-sheet-title") || els.answerSheet;
+    scrollToTarget(titleEl);
+  } else if (!next) {
+    cancelPendingScroll();
   }
 }
 

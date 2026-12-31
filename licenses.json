@@ -35,11 +35,11 @@
     },
     "qbank_search": {
       "name": "qbank-search 离线题库检索",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "qbank-search/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.5/qbank-search-0.3.5.tgz",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "qbank_editor": {

@@ -526,6 +526,8 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet/);
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-list/);
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-row/);
+  assert.match(css, /\.shirone-tool-qsearch \.card\s*\{[^}]*scroll-margin-top:/);
+  assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-title\s*\{[^}]*scroll-margin-top:/);
   assert.match(css, /@media print/);
   assert.match(css, /\.shirone-tool-qsearch:has\(\.answer-sheet:not\(\[hidden\]\)\) > :not\(\.answer-sheet\)/);
   assert.match(css, /body:has\(\.shirone-tool-qsearch \.answer-sheet:not\(\[hidden\]\)\) #m3-drawer/);
@@ -695,6 +697,11 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
       },
       getElementById: (id: string) => {
         if (byId.has(id)) return byId.get(id)!;
+        const sheetEl = byId.get("answer-sheet");
+        if (sheetEl) {
+          const sheetHit = findDeep(sheetEl, (n) => n.id === id)[0];
+          if (sheetHit) return sheetHit;
+        }
         const resultsEl = byId.get("results");
         if (resultsEl) {
           const cardHit = findDeep(resultsEl, (n) => n.id === id)[0];
@@ -738,12 +745,18 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.equal(byId.get("answer-sheet")!.hidden, true);
 
   // Open answer sheet: default scope matches visible page (PAGE_SIZE=50), flat list sorted by natural ID (no type split).
+  // Scrolls & focuses `#answer-sheet-title` (tabindex="-1"), NOT the outer section container.
   katexCalls.length = 0;
   sheetBtn.listeners.click[0]();
   const sheet = byId.get("answer-sheet")!;
   assert.equal(sheetBtn.getAttribute("aria-pressed"), "true");
   assert.equal(sheet.hidden, false);
-  assert.equal(sheet.scrolled, 1);
+  const sheetTitle = findDeep(sheet, (n) => n.id === "answer-sheet-title")[0];
+  assert.ok(sheetTitle);
+  assert.equal(sheetTitle.getAttribute("tabindex"), "-1");
+  assert.equal(sheetTitle.focused, 1);
+  assert.equal(sheetTitle.scrolled, 1);
+  assert.equal(sheet.scrolled, 0);
 
   assert.equal(findDeep(sheet, (n) => n.className === "answer-sheet-section-title").length, 0);
   const visRows = findDeep(sheet, (n) => n.className === "answer-sheet-row");
@@ -1001,4 +1014,200 @@ test("stateless host hooks emit qbank:bank-change, qbank:results-rendered, data-
   });
   await new Promise((r) => setTimeout(r, 20));
   assert.match(corsCase.byId.get("toast")!.textContent, /CORS/);
+});
+
+test("scrollToTarget performs two-stage rAF + ResizeObserver/scrollend correction, cancels cleanly, and never uses __focusAnchorTarget", async () => {
+  const distDir = path.join(ROOT, "dist");
+  const toolJs = fs.readFileSync(path.join(distDir, "tool.js"), "utf8");
+  assert.equal(toolJs.includes("__focusAnchorTarget"), false);
+  assert.match(toolJs, /function scrollToTarget\(/);
+
+  type MockEl = {
+    id: string;
+    tag: string;
+    className: string;
+    hidden: boolean;
+    value: string;
+    textContent: string;
+    open: boolean;
+    disabled: boolean;
+    attrs: Record<string, string>;
+    listeners: Record<string, Array<(e?: unknown) => void>>;
+    children: MockEl[];
+    dataset: Record<string, string>;
+    scrolled: number;
+    focused: number;
+    rectTop: number;
+    classList: {
+      add: (c: string) => void;
+      remove: (c: string) => void;
+      toggle: (c: string, force?: boolean) => void;
+      contains: (c: string) => boolean;
+    };
+    setAttribute: (k: string, v: string) => void;
+    getAttribute: (k: string) => string | null;
+    addEventListener: (t: string, fn: (e?: unknown) => void) => void;
+    removeEventListener: (t: string, fn: (e?: unknown) => void) => void;
+    appendChild: (c: MockEl) => MockEl;
+    append: (...cs: MockEl[]) => void;
+    replaceChildren: (...cs: MockEl[]) => void;
+    scrollIntoView: (opts?: unknown) => void;
+    focus: (opts?: unknown) => void;
+    getBoundingClientRect: () => { top: number };
+    setSelectionRange: () => void;
+    select: () => void;
+    remove: () => void;
+  };
+
+  const byId = new Map<string, MockEl>();
+  const makeEl = (tag: string, id = ""): MockEl => {
+    const cls = new Set<string>();
+    const el: MockEl = {
+      id,
+      tag,
+      className: "",
+      hidden: id === "answer-sheet" || id === "clear-btn" || id === "load-more-btn",
+      value: id === "mode" ? "all" : "",
+      textContent: "",
+      open: false,
+      disabled: false,
+      attrs: {},
+      listeners: {},
+      children: [],
+      dataset: {},
+      scrolled: 0,
+      focused: 0,
+      rectTop: 240,
+      classList: {
+        add(c) { cls.add(c); el.className = Array.from(cls).join(" "); },
+        remove(c) { cls.delete(c); el.className = Array.from(cls).join(" "); },
+        toggle(c, f) { const n = f ?? !cls.has(c); if (n) cls.add(c); else cls.delete(c); el.className = Array.from(cls).join(" "); },
+        contains(c) { return cls.has(c); },
+      },
+      setAttribute(k, v) { this.attrs[k] = v; if (k === "id") this.id = v; if (k === "class") { cls.clear(); for (const p of v.split(/\s+/).filter(Boolean)) cls.add(p); } },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(t, fn) { (this.listeners[t] ??= []).push(fn); },
+      removeEventListener(t, fn) { const a = this.listeners[t]; if (!a) return; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); },
+      appendChild(c) { this.children.push(c); return c; },
+      append(...cs) { for (const c of cs) this.children.push(c); },
+      replaceChildren(...cs) { this.children = []; for (const c of cs) { if (c.tag === "frag") this.children.push(...c.children); else this.children.push(c); } },
+      scrollIntoView() { this.scrolled += 1; },
+      focus() { this.focused += 1; },
+      getBoundingClientRect() { return { top: this.rectTop }; },
+      setSelectionRange() {},
+      select() {},
+      remove() {},
+    };
+    Object.defineProperty(el, "className", {
+      get() { return Array.from(cls).join(" "); },
+      set(v: string) { cls.clear(); for (const p of v.split(/\s+/).filter(Boolean)) cls.add(p); },
+      enumerable: true,
+      configurable: true,
+    });
+    if (id) byId.set(id, el);
+    return el;
+  };
+
+  const findDeep = (node: MockEl, pred: (n: MockEl) => boolean): MockEl[] => {
+    const out: MockEl[] = pred(node) ? [node] : [];
+    for (const c of node.children) out.push(...findDeep(c, pred));
+    return out;
+  };
+
+  const getEl = (id: string) => byId.get(id) ?? makeEl("div", id);
+  const bankEl = getEl("bank-data");
+  bankEl.textContent = SAMPLE_LINES.slice(0, 2).join("\n");
+  const rootEl = makeEl("div");
+  rootEl.classList.add("shirone-tool-qsearch");
+
+  const rafQueue = new Map<number, () => void>();
+  let nextRaf = 1;
+  const cancelledRafs: number[] = [];
+  let roDisconnects = 0;
+  let lastRoCb: (() => void) | null = null;
+  const winListeners = new Map<string, Array<(e?: unknown) => void>>();
+
+  const sandbox = {
+    URL,
+    Blob,
+    console,
+    setTimeout,
+    clearTimeout,
+    ResizeObserver: class {
+      cb: () => void;
+      constructor(cb: () => void) { this.cb = cb; lastRoCb = cb; }
+      observe() {}
+      disconnect() { roDisconnects += 1; }
+    },
+    document: {
+      title: "scroll test",
+      activeElement: null,
+      body: makeEl("body", "body"),
+      querySelector: (sel: string) => (sel === ".shirone-tool-qsearch" ? rootEl : null),
+      getElementById: (id: string) => {
+        if (byId.has(id)) return byId.get(id)!;
+        for (const host of [byId.get("answer-sheet"), byId.get("results")]) {
+          if (host) {
+            const hit = findDeep(host, (n) => n.id === id)[0];
+            if (hit) return hit;
+          }
+        }
+        return getEl(id);
+      },
+      createElement: (tag: string) => makeEl(tag),
+      createDocumentFragment: () => makeEl("frag"),
+      createTextNode: (text: string) => { const t = makeEl("#text"); t.textContent = text; return t; },
+      addEventListener() {},
+    },
+    window: {
+      location: { href: "https://isui.ren/tool/qbank-search/", search: "" },
+      history: { replaceState() {} },
+      requestAnimationFrame: (cb: () => void) => { const id = nextRaf++; rafQueue.set(id, cb); return id; },
+      cancelAnimationFrame: (id: number) => { cancelledRafs.push(id); rafQueue.delete(id); },
+      addEventListener: (t: string, fn: (e?: unknown) => void) => { (winListeners.get(t) ?? (winListeners.set(t, []), winListeners.get(t)!)).push(fn); },
+      removeEventListener: (t: string, fn: (e?: unknown) => void) => { const a = winListeners.get(t); if (!a) return; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); },
+      getComputedStyle: () => ({ scrollMarginTop: "76px" }),
+      matchMedia: () => ({ matches: false }),
+      setTimeout,
+      clearTimeout,
+      print() {},
+    },
+  };
+
+  vm.runInNewContext(toolJs, sandbox);
+  const sheetBtn = byId.get("display-chips")!.children.find((c) => c.textContent === "汇总答案")!;
+  sheetBtn.listeners.click[0]();
+  // First click schedules rAF; title exists right away, not yet scrolled until layout frame runs.
+  const sheetTitle = findDeep(byId.get("answer-sheet")!, (n) => n.id === "answer-sheet-title")[0];
+  assert.ok(sheetTitle);
+  assert.equal(sheetTitle.scrolled, 0);
+  assert.equal(rafQueue.size, 1);
+
+  // Rapid second jump cancels the first pending rAF before it runs.
+  const link1 = findDeep(byId.get("answer-sheet")!, (n) => n.getAttribute("href") === "#qcard-demo-0001")[0];
+  link1.listeners.click[0]({ preventDefault() {} });
+  assert.equal(cancelledRafs.length, 1);
+  assert.equal(sheetTitle.scrolled, 0);
+
+  // Run the active rAF frame for card jump -> scrolls & focuses card once.
+  const card1 = findDeep(byId.get("results")!, (n) => n.id === "qcard-demo-0001")[0];
+  const activeEntry = Array.from(rafQueue.entries())[0];
+  rafQueue.delete(activeEntry[0]);
+  activeEntry[1]();
+  assert.equal(card1.scrolled, 1);
+  assert.equal(card1.focused, 1);
+
+  // Simulate content-visibility reflow (drift > 6px from 76px) + ResizeObserver callback -> corrects once.
+  card1.rectTop = 260;
+  assert.ok(lastRoCb);
+  lastRoCb!();
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(card1.scrolled, 2);
+
+  // User manual wheel input disconnects observer and cancels remaining correction window.
+  const wheelFns = [...(winListeners.get("wheel") ?? [])];
+  assert.ok(wheelFns.length > 0);
+  for (const fn of wheelFns) fn({});
+  assert.ok(roDisconnects >= 1);
+  assert.equal((winListeners.get("scrollend") ?? []).length, 0);
 });
