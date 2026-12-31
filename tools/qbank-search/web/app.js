@@ -92,6 +92,7 @@ const state = {
   activeBuiltinId: "",
   activeRawText: "",
   activeDownloadName: "",
+  isCatalog: false,
   items: BUILTIN_ITEMS,
   activeType: "ALL",
   mode: "all",
@@ -466,6 +467,18 @@ function buildCopyActions(item) {
     void copyText(`${item.question}${optText}${hintsText}\n答案：${item.answerText}${expText}${revText}`, "整题");
   });
   actions.appendChild(copyAllBtn);
+
+  if (!isBankLinkUrl(bankUrl)) {
+    const copyJsonlBtn = document.createElement("button");
+    copyJsonlBtn.type = "button";
+    copyJsonlBtn.className = "btn btn-sm";
+    copyJsonlBtn.textContent = "复制该行 JSONL";
+    copyJsonlBtn.setAttribute("aria-label", `复制该行 JSONL，${item.id}`);
+    copyJsonlBtn.addEventListener("click", () => {
+      void copyText(JSON.stringify(snapshotPublicItems([item])[0]), "JSONL");
+    });
+    actions.appendChild(copyJsonlBtn);
+  }
   return actions;
 }
 
@@ -912,10 +925,55 @@ function buildAnswerDisclosure(item, parsedQuery, card) {
   return det;
 }
 
+function emitHostEvent(name, detail) {
+  if (!rootEl || typeof rootEl.dispatchEvent !== "function" || typeof CustomEvent !== "function") {
+    return;
+  }
+  rootEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+}
+
+function snapshotPublicItems(items) {
+  return items.map((item) => {
+    const rec = {
+      id: item.id,
+      type: item.type,
+      question: item.question,
+      choices: Array.isArray(item.choices) ? [...item.choices] : [],
+      answer: Array.isArray(item.answer) ? [...item.answer] : item.answer,
+      category: item.category,
+    };
+    if (item.duplicates !== undefined) rec.duplicates = item.duplicates;
+    if (item.examOnly !== undefined) rec.examOnly = item.examOnly;
+    if (item.altAnswers !== undefined) rec.altAnswers = item.altAnswers;
+    if (item.hints !== undefined) rec.hints = item.hints;
+    if (item.explanation !== undefined) rec.explanation = item.explanation;
+    if (item.review !== undefined) rec.review = item.review;
+    if (item.source !== undefined) rec.source = item.source;
+    if (item.tags !== undefined) rec.tags = item.tags;
+    return rec;
+  });
+}
+
+function getCurrentBankJsonl() {
+  if (state.activeRawText) return state.activeRawText;
+  if (state.items.length === 0) return "";
+  return `${snapshotPublicItems(state.items).map((rec) => JSON.stringify(rec)).join("\n")}\n`;
+}
+
+function emitBankChange() {
+  emitHostEvent("qbank:bank-change", {
+    bankName: state.bankName,
+    isCatalog: state.isCatalog,
+    items: snapshotPublicItems(state.items),
+    getJsonl: getCurrentBankJsonl,
+  });
+}
+
 function buildCard(match, parsedQuery, index) {
   const { item } = match;
   const card = document.createElement("article");
   card.id = cardDomId(item.id);
+  card.setAttribute("data-qid", item.id);
   const baseClass = index >= DEFER_AFTER_INDEX ? "card card-deferred" : "card";
   card.className = state.display.answer ? `${baseClass} answer-revealed` : baseClass;
   card.appendChild(buildCardMeta(match, parsedQuery));
@@ -1034,6 +1092,11 @@ function runSearch() {
     els.results.replaceChildren(empty);
     els.loadMoreBtn.hidden = true;
     renderAnswerSheet();
+    emitHostEvent("qbank:results-rendered", {
+      bankName: state.bankName,
+      renderedCount: 0,
+      totalCount: 0,
+    });
     return;
   }
 
@@ -1050,6 +1113,11 @@ function runSearch() {
     els.loadMoreBtn.hidden = true;
   }
   renderAnswerSheet();
+  emitHostEvent("qbank:results-rendered", {
+    bankName: state.bankName,
+    renderedCount: visible.length,
+    totalCount: matches.length,
+  });
 }
 
 function resetFilters() {
@@ -1086,6 +1154,7 @@ function applyLoadedBank(opts) {
   state.activeBuiltinId = opts.activeBuiltinId ?? "";
   state.activeRawText = opts.rawText ?? "";
   state.activeDownloadName = opts.downloadName ?? "";
+  state.isCatalog = Boolean(opts.isCatalog);
   state.items = opts.items;
   state.answerSheetOpen = false;
   resetFilters();
@@ -1093,6 +1162,7 @@ function applyLoadedBank(opts) {
   renderHeader();
   renderTypeChips();
   renderDisplayChips();
+  emitBankChange();
   runSearch();
 }
 
@@ -1222,6 +1292,7 @@ function loadBankText(rawText, meta) {
     activeBuiltinId: meta.activeBuiltinId ?? "",
     rawText,
     downloadName: meta.downloadName,
+    isCatalog: Boolean(meta.isCatalog),
     items,
   });
   syncBankQueryParam(meta.activeBuiltinId ?? "");
@@ -1532,6 +1603,7 @@ populateBuiltinBankSelect();
 renderHeader();
 renderTypeChips();
 renderDisplayChips();
+emitBankChange();
 runSearch();
 let initialBankHandled = false;
 if (IS_CUSTOM_MODE && BUILTIN_BANKS.length > 0 && window.location?.search) {
@@ -1604,6 +1676,7 @@ async function loadBankFromUrl(rawUrl, customTitle = "") {
       isBuiltin: false,
       activeBuiltinId: "",
       downloadName: `${bankNameFromUrl(trimmed)}.jsonl`,
+      isCatalog,
     });
     if (catalogBtn) catalogBtn.hidden = !ALLOW_CATALOG || isCatalog;
     syncSrcQueryParam(isCatalog ? "" : trimmed);
@@ -1612,7 +1685,11 @@ async function loadBankFromUrl(rawUrl, customTitle = "") {
   } catch (err) {
     if (token !== activeFetchToken) return;
     renderHeader();
-    showToast(`加载链接失败: ${err instanceof Error ? err.message : String(err)}`, true);
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const hint = /failed to fetch/i.test(rawMsg)
+      ? "（可能是目标站未开启 CORS 跨域响应头或网络不可达）"
+      : "";
+    showToast(`加载链接失败: ${rawMsg}${hint}`, true);
   }
 }
 

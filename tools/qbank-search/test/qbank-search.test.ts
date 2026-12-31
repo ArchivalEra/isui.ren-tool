@@ -526,7 +526,9 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-obj-grid/);
   assert.match(css, /\.shirone-tool-qsearch \.answer-sheet-subj-row/);
   assert.match(css, /@media print/);
-  assert.match(css, /break-before:\s*page/);
+  assert.match(css, /\.shirone-tool-qsearch:has\(\.answer-sheet:not\(\[hidden\]\)\) > :not\(\.answer-sheet\)/);
+  assert.match(css, /body:has\(\.shirone-tool-qsearch \.answer-sheet:not\(\[hidden\]\)\) #m3-drawer/);
+  assert.equal(css.includes("break-before: page"), false);
 
   type MockEl = {
     id: string;
@@ -788,4 +790,200 @@ test("shared web/rich.js exports table/image helpers directly for external edito
   assert.equal(svgUrl.includes("("), false);
   assert.equal(svgUrl.includes(")"), false);
   assert.equal(richMod.safeImageUrl(svgUrl), svgUrl);
+});
+
+test("stateless host hooks emit qbank:bank-change, qbank:results-rendered, data-qid, and CORS fetch hint", async () => {
+  const distDir = path.join(ROOT, "dist");
+  const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const js = fs.readFileSync(path.join(distDir, "tool.js"), "utf8");
+  assert.equal(html.includes('id="practice-bar"'), false);
+  assert.equal(js.includes("qbank:practice-change"), false);
+
+  type MockEl = {
+    id: string;
+    tag: string;
+    className: string;
+    hidden: boolean;
+    value: string;
+    textContent: string;
+    attrs: Record<string, string>;
+    listeners: Record<string, Array<(e?: unknown) => void>>;
+    children: MockEl[];
+    dataset: Record<string, string>;
+    classList: {
+      add: (c: string) => void;
+      remove: (c: string) => void;
+      toggle: (c: string, force?: boolean) => void;
+      contains: (c: string) => boolean;
+    };
+    addEventListener: (type: string, fn: (e?: unknown) => void) => void;
+    dispatchEvent: (ev: unknown) => boolean;
+    setAttribute: (k: string, v: string) => void;
+    getAttribute: (k: string) => string | undefined;
+    appendChild: (c: MockEl) => MockEl;
+    replaceChildren: (...nodes: MockEl[]) => void;
+    focus: () => void;
+    select: () => void;
+    closest: () => MockEl;
+  };
+
+  const runHookSmoke = (opts: { bankLines: string[]; dataset?: Record<string, string>; search?: string; fetchImpl?: () => Promise<unknown> }) => {
+    const byId = new Map<string, MockEl>();
+    const copied: string[] = [];
+    const events: Array<{ type: string; bubbles: boolean; detail: Record<string, unknown> }> = [];
+    const makeEl = (tag: string, id = ""): MockEl => {
+      const el: MockEl = {
+        id,
+        tag,
+        className: "",
+        hidden: id === "answer-sheet" || id === "site-search-hint" || id === "catalog-btn",
+        value: "",
+        textContent: "",
+        attrs: {},
+        listeners: {},
+        children: [],
+        dataset: id === "root" ? { bankMode: "builtin", ...(opts.dataset ?? {}) } : {},
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        addEventListener(type, fn) {
+          (this.listeners[type] ??= []).push(fn);
+        },
+        dispatchEvent(ev) {
+          const e = ev as { type: string; bubbles: boolean; detail: Record<string, unknown> };
+          events.push({ type: e.type, bubbles: e.bubbles, detail: e.detail });
+          return true;
+        },
+        setAttribute(k, v) {
+          this.attrs[k] = v;
+        },
+        getAttribute(k) {
+          return this.attrs[k];
+        },
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        },
+        replaceChildren(...nodes) {
+          this.children = [];
+          for (const n of nodes) {
+            if (n.tag === "frag") this.children.push(...n.children);
+            else this.children.push(n);
+          }
+        },
+        focus() {},
+        select() {},
+        closest: () => makeEl("div", `${id}-wrap`),
+      };
+      if (id) byId.set(id, el);
+      return el;
+    };
+
+    const bankData = makeEl("script", "bank-data");
+    bankData.textContent = opts.bankLines.join("\n");
+    const rootEl = makeEl("div", "root");
+    const sandbox = {
+      URL,
+      URLSearchParams,
+      CustomEvent: class CustomEvent {
+        type: string;
+        bubbles: boolean;
+        detail: unknown;
+        constructor(type: string, init?: { bubbles?: boolean; detail?: unknown }) {
+          this.type = type;
+          this.bubbles = Boolean(init?.bubbles);
+          this.detail = init?.detail;
+        }
+      },
+      console,
+      setTimeout,
+      clearTimeout,
+      HTMLElement: class HTMLElement {},
+      navigator: {
+        clipboard: {
+          writeText: async (text: string) => {
+            copied.push(text);
+          },
+        },
+      },
+      document: {
+        title: "hooks test",
+        activeElement: null,
+        body: makeEl("body", "body"),
+        querySelector: (sel: string) => (sel === ".shirone-tool-qsearch" ? rootEl : null),
+        getElementById: (id: string) => {
+          if (id === "search-panel" || id === "search-toggle" || id === "palette-popover" || id === "builtin-banks") {
+            return null;
+          }
+          return byId.get(id) ?? makeEl("div", id);
+        },
+        createElement: (tag: string) => makeEl(tag),
+        createDocumentFragment: () => makeEl("frag"),
+        createTextNode: (text: string) => {
+          const t = makeEl("#text");
+          t.textContent = text;
+          return t;
+        },
+        addEventListener() {},
+      },
+      window: {
+        location: { href: `https://isui.ren/tool/qbank-search/${opts.search ?? ""}`, search: opts.search ?? "" },
+        history: { replaceState() {}, state: null },
+        addEventListener() {},
+        setTimeout,
+      },
+      fetch: opts.fetchImpl,
+    };
+
+    vm.runInNewContext(js, sandbox);
+    return { byId, events, copied };
+  };
+
+  const h = runHookSmoke({ bankLines: SAMPLE_LINES.slice(0, 2) });
+  const bankEv = h.events.find((e) => e.type === "qbank:bank-change")!;
+  assert.ok(bankEv);
+  assert.equal(bankEv.bubbles, true);
+  assert.equal(bankEv.detail.isCatalog, false);
+  const items = Array.from(bankEv.detail.items as Array<{ id: string }>);
+  assert.deepEqual(items.map((x) => x.id), ["demo-0001", "demo-0002"]);
+  assert.equal(typeof bankEv.detail.getJsonl, "function");
+  const jsonl = (bankEv.detail.getJsonl as () => string)();
+  assert.equal(jsonl.trim().split("\n").length, 2);
+
+  const renderedEv = h.events.find((e) => e.type === "qbank:results-rendered")!;
+  assert.ok(renderedEv);
+  assert.equal(renderedEv.bubbles, true);
+  assert.equal(renderedEv.detail.renderedCount, 2);
+  assert.equal(renderedEv.detail.totalCount, 2);
+
+  const cards = h.byId.get("results")!.children;
+  assert.deepEqual(cards.map((c) => c.getAttribute("data-qid")), ["demo-0001", "demo-0002"]);
+
+  // Non-catalog card includes native `复制该行 JSONL` button copying a single canonical JSONL line.
+  const findButtons = (node: MockEl): MockEl[] => {
+    const out: MockEl[] = node.tag === "button" ? [node] : [];
+    for (const c of node.children) out.push(...findButtons(c));
+    return out;
+  };
+  const copyJsonlBtn = findButtons(cards[0]).find((b) => b.textContent === "复制该行 JSONL");
+  assert.ok(copyJsonlBtn);
+  assert.equal(copyJsonlBtn.className, "btn btn-sm");
+  assert.equal(copyJsonlBtn.getAttribute("aria-label"), "复制该行 JSONL，demo-0001");
+  copyJsonlBtn.listeners.click[0]();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(h.copied.length, 1);
+  assert.equal(h.copied[0].includes("\n"), false);
+  const parsedCopy = JSON.parse(h.copied[0]);
+  assert.equal(parsedCopy.id, "demo-0001");
+  assert.equal("_all" in parsedCopy, false);
+  assert.equal("_question" in parsedCopy, false);
+
+  const corsCase = runHookSmoke({
+    bankLines: [],
+    dataset: { bankMode: "custom" },
+    search: "?src=https://example.com/blocked.jsonl",
+    fetchImpl: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(corsCase.byId.get("toast")!.textContent, /CORS/);
 });

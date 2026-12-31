@@ -7,7 +7,7 @@
   "entry": "index.html",
   "license": "MPL-2.0",
   "featured": true,
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "tags": ["jsonl", "katex", "anki", "offline"],
   "keywords": ["题库", "qbank", "搜索", "latex", "自定义题库", "quiz"],
   "build": ["pnpm", "build"],

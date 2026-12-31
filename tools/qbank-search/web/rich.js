@@ -60,7 +60,8 @@ export function renderMathNode(tex, displayMode, opts) {
   if (opts && typeof opts.isHit === "function" && opts.isHit(tex)) {
     wrap.classList.add("qbank-math-hit");
   }
-  const katexApi = globalThis.katex;
+  const katexApi =
+    globalThis.katex || (typeof window !== "undefined" ? window.katex : undefined);
   if (katexApi && typeof katexApi.render === "function") {
     try {
       katexApi.render(tex, wrap, {
@@ -70,8 +71,8 @@ export function renderMathNode(tex, displayMode, opts) {
         strict: "ignore",
       });
       return wrap;
-    } catch {
-      // fall through to raw TeX code fallback
+    } catch (err) {
+      console.warn("KaTeX render failed:", tex, err);
     }
   }
   const fallback = document.createElement("code");

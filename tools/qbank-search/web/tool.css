@@ -1275,15 +1275,59 @@
     content-visibility: visible;
   }
 
+  /* When the answer sheet is open, print ONLY the answer sheet (no questions, no shell chrome). */
+  :root:has(.shirone-tool-qsearch .answer-sheet:not([hidden])),
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) #m3-drawer,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) #drawer-backdrop,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .m3-top-app-bar,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .site-footer,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) > :not(:has(.answer-sheet:not([hidden]))),
+  .shirone-tool-qsearch:has(.answer-sheet:not([hidden])) > :not(.answer-sheet) {
+    display: none !important;
+  }
+
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])),
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .site-shell,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .main-column,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .layout-container,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .content-wrapper,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .article-container,
+  body:has(.shirone-tool-qsearch .answer-sheet:not([hidden])) .article-content,
+  .shirone-tool-qsearch:has(.answer-sheet:not([hidden])) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
   .shirone-tool-qsearch .answer-sheet:not([hidden]) {
-    break-before: page;
-    page-break-before: always;
     margin: 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #999;
+    padding: 0.25rem 0;
+    border: 0;
     border-radius: 0;
     box-shadow: none;
     background: #fff;
+    color: #000;
+  }
+
+  .shirone-tool-qsearch .answer-sheet-header {
+    border-block-end-color: #999;
+  }
+
+  .shirone-tool-qsearch .answer-sheet-title,
+  .shirone-tool-qsearch .answer-sheet-meta {
     color: #000;
   }
 
