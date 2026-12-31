@@ -1,7 +1,8 @@
 {
   "name": "qbank-editor",
   "version": "0.1.1",
-  "description": "Zero-backend structured JSONL question-bank editor with WebP/SVG image slots, visual table editor, live KaTeX preview, and strict validateJsonlRecord checks.",
+  "description": "Zero-backend, zero-runtime-dependency JSONL question-bank editor with seamless visual/source switching, WebP/SVG image slots, visual table editor, matrix generator, live KaTeX preview, and strict validateJsonlRecord validation.",
+  "author": "ArchivalEra",
   "type": "module",
   "license": "MPL-2.0",
   "publishConfig": {

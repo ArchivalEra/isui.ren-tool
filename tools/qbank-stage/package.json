@@ -1,7 +1,8 @@
 {
   "name": "qbank-stage",
   "version": "0.1.1",
-  "description": "Zero-coupling site-root JSONL staging area (standalone tool page + embeddable ES module / IIFE / CSS) reusing qbank-search's validateJsonlRecord.",
+  "description": "Zero-coupling, zero-runtime-dependency site-root JSONL staging area (standalone tool page + embeddable ESM/IIFE/CSS) with strict validateJsonlRecord checks, deduplication, and cross-tab storage sync.",
+  "author": "ArchivalEra",
   "type": "module",
   "license": "MPL-2.0",
   "publishConfig": {
