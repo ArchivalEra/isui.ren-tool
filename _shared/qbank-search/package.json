@@ -1,6 +1,6 @@
 {
   "name": "qbank-search",
-  "version": "0.3.5",
+  "version": "1.0.0",
   "description": "Zero-runtime-dependency strict JSONL (.jsonl / .jsonl.txt / UTF-8 JSONL .txt) question-bank parser, search engine, CLI, shared rich-text/KaTeX renderer, answer sheet, and stateless host hooks.",
   "author": "ArchivalEra",
   "type": "module",

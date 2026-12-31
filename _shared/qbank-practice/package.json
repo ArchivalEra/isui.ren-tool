@@ -1,6 +1,6 @@
 {
   "name": "qbank-practice",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "Zero-runtime-dependency 0/N practice mode runtime with 4-state answer split menu, objective/subjective grading, JSONL copy/download export, optional qbank-stage integration, SPA rescan/destroy, and legacy details[data-answer] fallback.",
   "author": "ArchivalEra",
   "type": "module",

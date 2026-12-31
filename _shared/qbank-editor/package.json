@@ -1,6 +1,6 @@
 {
   "name": "qbank-editor",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Zero-backend, zero-runtime-dependency JSONL question-bank editor with seamless visual/source switching, WebP/SVG image slots, visual table editor, matrix generator, live KaTeX preview, and strict validateJsonlRecord validation.",
   "author": "ArchivalEra",
   "type": "module",

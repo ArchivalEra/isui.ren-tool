@@ -1,6 +1,6 @@
 {
   "name": "qbank-stage",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Zero-coupling, zero-runtime-dependency site-root JSONL staging area (standalone tool page + embeddable ESM/IIFE/CSS) with strict validateJsonlRecord checks, deduplication, and cross-tab storage sync.",
   "author": "ArchivalEra",
   "type": "module",
