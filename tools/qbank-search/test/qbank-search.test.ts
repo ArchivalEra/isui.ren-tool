@@ -223,7 +223,8 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
   assert.match(js, /window\.history\.replaceState\(window\.history\.state \?\? null/);
   assert.equal(js.includes("window.history.replaceState(null,"), false);
   assert.match(js, /if \(initialQ\) \{\s*state\.query = initialQ;/);
-  assert.match(css, /qbank-lightbox/);
+  assert.match(css, /\.shirone-tool-qsearch \.qbank-lightbox\s*\{[^}]*margin:\s*auto/);
+  assert.match(css, /\.shirone-tool-qsearch \.qbank-lightbox\s*\{[^}]*inset:\s*0/);
   assert.equal(/^\.(url-load-form|url-load-input|qsearch-foot|btn-primary|visually-hidden)\b/m.test(css), false);
   assert.match(css, /\.shirone-tool-qsearch \.url-load-form/);
   assert.match(css, /\.shirone-tool-qsearch \.qsearch-foot/);

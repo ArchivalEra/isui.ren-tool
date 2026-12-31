@@ -967,6 +967,8 @@
 }
 
 .shirone-tool-qsearch .qbank-lightbox {
+  margin: auto;
+  inset: 0;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 16px;
   padding: 0.875rem;

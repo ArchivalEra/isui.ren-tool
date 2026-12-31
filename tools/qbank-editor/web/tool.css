@@ -998,6 +998,8 @@
 .shirone-tool-qeditor .editor-dialog {
   width: min(94vw, 680px);
   max-height: 90vh;
+  margin: auto;
+  inset: 0;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: 18px;
   padding: 0;

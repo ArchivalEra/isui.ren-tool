@@ -151,6 +151,8 @@ test("built qbank-editor bundle ships standalone assets, reuses qbank-search cor
   assert.match(js, /qbank-editor-draft-v1/);
   assert.match(js, /startViewTransition/);
   assert.match(css, /\.shirone-tool-qeditor/);
+  assert.match(css, /\.editor-dialog\s*\{[^}]*margin:\s*auto/);
+  assert.match(css, /\.editor-dialog\s*\{[^}]*inset:\s*0/);
   assert.match(css, /view-transition-name:\s*qeditor-mode-stage/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /mode-tab\[aria-selected="true"\]::after/);
