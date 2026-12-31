@@ -13,6 +13,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     outputs:
+      pkg_name: ${{ steps.meta.outputs.pkg_name }}
       version: ${{ steps.meta.outputs.version }}
       tarball: ${{ steps.meta.outputs.tarball }}
     steps:
@@ -51,6 +52,7 @@ jobs:
           slug_name="${pkg_name#@}"
           slug_name="${slug_name//\//-}"
           tarball="${slug_name}-${pkg_ver}.tgz"
+          echo "pkg_name=${pkg_name}" >> "$GITHUB_OUTPUT"
           echo "version=${pkg_ver}" >> "$GITHUB_OUTPUT"
           echo "tarball=${tarball}" >> "$GITHUB_OUTPUT"
 
@@ -116,3 +118,49 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --notes "${notes}" \
             --generate-notes
+
+  npm-publish:
+    needs: [verify, github-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Download verified tarball
+        uses: actions/download-artifact@v8
+        with:
+          name: qbank-stage-release-tarball
+          path: dist-pkg
+
+      - name: Publish verified tarball to npm (OIDC Trusted Publishing or NPM_TOKEN)
+        env:
+          PKG_NAME: ${{ needs.verify.outputs.pkg_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TARBALL: ${{ needs.verify.outputs.tarball }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "npm version: $(npm --version)"
+          if npm view "${PKG_NAME}@${VERSION}" version --registry https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "::notice::${PKG_NAME}@${VERSION} is already published on npm; skipping."
+            exit 0
+          fi
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            NODE_AUTH_TOKEN="${NPM_TOKEN}" npm publish "dist-pkg/${TARBALL}" \
+              --registry https://registry.npmjs.org/ \
+              --provenance \
+              --access public
+          else
+            # Uses npm Trusted Publishing (OIDC) automatically via id-token: write
+            npm publish "dist-pkg/${TARBALL}" \
+              --registry https://registry.npmjs.org/ \
+              --provenance \
+              --access public
+          fi
