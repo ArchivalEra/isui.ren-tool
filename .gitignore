@@ -32,6 +32,17 @@
 !/scripts/test.mjs
 
 # ---- tools (flat self-contained slots; dist/ and node_modules/ stay ignored) ----
+!/tools/qbank-editor/LICENSE
+!/tools/qbank-editor/package.json
+!/tools/qbank-editor/pnpm-lock.yaml
+!/tools/qbank-editor/scripts/build.ts
+!/tools/qbank-editor/test/qbank-editor.test.ts
+!/tools/qbank-editor/tool.json
+!/tools/qbank-editor/web/app.js
+!/tools/qbank-editor/web/fragment.html
+!/tools/qbank-editor/web/image-utils.js
+!/tools/qbank-editor/web/table-utils.js
+!/tools/qbank-editor/web/tool.css
 !/tools/qbank-search/LICENSE
 !/tools/qbank-search/README.md
 !/tools/qbank-search/bin/qbank-search.ts
@@ -50,6 +61,7 @@
 !/tools/qbank-search/tsconfig.json
 !/tools/qbank-search/web/app.js
 !/tools/qbank-search/web/fragment.html
+!/tools/qbank-search/web/rich.js
 !/tools/qbank-search/web/tool.css
 
 # ---- questions ----

@@ -1,0 +1,20 @@
+{
+  "name": "qbank-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-backend structured JSONL question-bank editor with WebP/SVG image slots, visual table editor, live KaTeX preview, and strict validateJsonlRecord checks.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "test": "node --test test/qbank-editor.test.ts"
+  },
+  "devDependencies": {
+    "katex": "^0.16.22",
+    "qbank-search": "file:../qbank-search",
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}

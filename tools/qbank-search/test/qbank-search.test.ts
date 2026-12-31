@@ -216,6 +216,13 @@ test("built web bundle ships native shirone-reader shell, local KaTeX, rich rend
   assert.match(formatDistJs, /cells\.join\("   "\)/);
 
   assert.match(css, /\[data-theme="dark"\] \.shirone-tool-qsearch/);
+  assert.match(
+    css,
+    /:root:not\(\[data-mode="light"\]\):not\(\[data-theme="light"\]\):not\(\[data-theme="gray"\]\):not\(\[data-theme="green"\]\):not\(\[data-theme="cream"\]\) \.shirone-tool-qsearch/,
+  );
+  assert.match(js, /window\.history\.replaceState\(window\.history\.state \?\? null/);
+  assert.equal(js.includes("window.history.replaceState(null,"), false);
+  assert.match(js, /if \(initialQ\) \{\s*state\.query = initialQ;/);
   assert.match(css, /qbank-lightbox/);
   assert.equal(/^\.(url-load-form|url-load-input|qsearch-foot|btn-primary|visually-hidden)\b/m.test(css), false);
   assert.match(css, /\.shirone-tool-qsearch \.url-load-form/);
@@ -372,6 +379,16 @@ test("web runtime respects ?bank= deep link without clobbering, loader data-* fl
   assert.equal(defaultCatalogCase.getEl("url-load-form")?.hidden, false);
   assert.equal(defaultCatalogCase.getEl("src-param-hint")?.hidden, false);
   assert.equal(defaultCatalogCase.getEl("site-search-hint")?.hidden, true);
+
+  // ?q= must populate state.query so runSearch actually filters on boot (not only els.query.value).
+  const queryBootCase = runToolJsSmoke({
+    dataset: { bankMode: "custom" },
+    search: "?src=https://example.com/bank.jsonl&q=不存在的关键词",
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(queryBootCase.fetched, ["https://example.com/bank.jsonl"]);
+  assert.equal(queryBootCase.getEl("query")?.value, "不存在的关键词");
+  assert.match(queryBootCase.getEl("status-bar")?.textContent ?? "", /命中 0 题/);
 });
 
 test("subscription.jsonl reuses standard qbank-search JSONL schema (zero custom fields) and searches via searchBank", () => {
@@ -754,4 +771,21 @@ test("answer sheet UI button, in-memory dynamic collection, KaTeX rendering, jum
   assert.equal(sheetBtn.getAttribute("aria-pressed"), "false");
   assert.equal(sheet.hidden, true);
   assert.equal(sheet.children.length, 0);
+});
+
+test("shared web/rich.js exports table/image helpers directly for external editors", async () => {
+  const richMod = await import("../web/rich.js");
+  assert.equal(typeof richMod.appendRichBlock, "function");
+  assert.equal(typeof richMod.appendInline, "function");
+  assert.equal(typeof richMod.splitTableCells, "function");
+  assert.equal(typeof richMod.isTableSeparatorRow, "function");
+  assert.equal(typeof richMod.parseTableAlignments, "function");
+  assert.equal(typeof richMod.encodeSvgDataUrl, "function");
+  assert.equal(typeof richMod.safeImageUrl, "function");
+  assert.equal(richMod.isTableSeparatorRow("| --- | :---: | ---: |"), true);
+  assert.deepEqual(richMod.splitTableCells("| a\\|b | $|x|$ |"), ["a|b", "$|x|$"]);
+  const svgUrl = richMod.encodeSvgDataUrl("<svg><text>(1)</text></svg>");
+  assert.equal(svgUrl.includes("("), false);
+  assert.equal(svgUrl.includes(")"), false);
+  assert.equal(richMod.safeImageUrl(svgUrl), svgUrl);
 });

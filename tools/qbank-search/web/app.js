@@ -271,22 +271,7 @@ function appendHighlighted(
   if (cursor < raw.length) parent.appendChild(document.createTextNode(raw.slice(cursor)));
 }
 
-/* --- Rich content renderer (pure DOM APIs, zero HTML string sinks) --- */
-
-const DATA_IMG_RE = /^data:image\/(?:webp|png|jpeg|jpg|gif|svg\+xml);(?:base64,[A-Za-z0-9+/=\s]+|charset=utf-8,[^#]+)$/i;
-
-function safeImageUrl(rawUrl) {
-  const url = String(rawUrl ?? "").trim();
-  if (!url || /[\x00-\x1f\x7f]/.test(url)) return null;
-  if (url.startsWith("data:")) {
-    return DATA_IMG_RE.test(url) ? url : null;
-  }
-  if (url.startsWith("//")) return null;
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
-    return /^https?:\/\//i.test(url) ? url : null;
-  }
-  return url;
-}
+/* --- Rich content renderer adapter (implementation lives in web/rich.js) --- */
 
 function queryHitsRaw(raw, parsedQuery) {
   if (!parsedQuery || !parsedQuery.norm) return false;
@@ -294,33 +279,6 @@ function queryHitsRaw(raw, parsedQuery) {
   if (!hay) return false;
   if (hay.includes(parsedQuery.norm)) return true;
   return parsedQuery.segments.some((s) => s && hay.includes(s));
-}
-
-function renderMathNode(tex, displayMode, parsedQuery) {
-  const wrap = document.createElement(displayMode ? "div" : "span");
-  wrap.className = displayMode ? "math-display katex-scroll-container qbank-math-display" : "qbank-math-inline";
-  if (queryHitsRaw(tex, parsedQuery)) {
-    wrap.classList.add("qbank-math-hit");
-  }
-  const katexApi = globalThis.katex;
-  if (katexApi && typeof katexApi.render === "function") {
-    try {
-      katexApi.render(tex, wrap, {
-        displayMode,
-        throwOnError: false,
-        trust: false,
-        strict: "ignore",
-      });
-      return wrap;
-    } catch {
-      // fall through to raw TeX code fallback
-    }
-  }
-  const fallback = document.createElement("code");
-  fallback.className = "qbank-math-fallback";
-  fallback.textContent = displayMode ? `$$${tex}$$` : `$${tex}$`;
-  wrap.appendChild(fallback);
-  return wrap;
 }
 
 function openLightbox(src, caption) {
@@ -335,414 +293,12 @@ function openLightbox(src, caption) {
   }
 }
 
-function makeImageEl(src, alt, isInline) {
-  const safe = safeImageUrl(src);
-  if (!safe) {
-    const blocked = document.createElement("span");
-    blocked.className = "qbank-img-blocked";
-    blocked.textContent = alt ? `[已拦截不安全图片: ${alt}]` : "[已拦截不安全图片]";
-    return blocked;
-  }
-  const img = document.createElement("img");
-  img.src = safe;
-  img.alt = alt || "";
-  img.loading = "lazy";
-  img.decoding = "async";
-  if (isInline) img.className = "qbank-inline-img";
-  img.addEventListener("click", () => openLightbox(safe, alt));
-  return img;
-}
-
-function makeFigureEl(src, alt) {
-  const safe = safeImageUrl(src);
-  if (!safe) {
-    return makeImageEl(src, alt, true);
-  }
-  const fig = document.createElement("figure");
-  fig.className = "qbank-figure";
-  fig.appendChild(makeImageEl(safe, alt, false));
-  if (alt) {
-    const cap = document.createElement("figcaption");
-    cap.textContent = alt;
-    fig.appendChild(cap);
-  }
-  return fig;
-}
-
-function findInlineDollarClose(text, start) {
-  for (let i = start; i < text.length; i += 1) {
-    const ch = text[i];
-    if (ch === "\\") {
-      i += 1;
-      continue;
-    }
-    if (ch === "$") {
-      if (i === start) return -1;
-      if (/\s/.test(text[i - 1])) continue;
-      if (i + 1 < text.length && /\d/.test(text[i + 1])) continue;
-      return i;
-    }
-  }
-  return -1;
-}
-
-function findDelimClose(text, closeToken, start) {
-  let i = start;
-  while (i < text.length) {
-    if (text[i] === "\\" && closeToken !== "\\)" && closeToken !== "\\]") {
-      i += 2;
-      continue;
-    }
-    if (text.startsWith(closeToken, i)) return i;
-    i += 1;
-  }
-  return -1;
-}
-
-function appendInline(parent, text, parsedQuery) {
-  const s = String(text ?? "");
-  let i = 0;
-  let buf = "";
-
-  const flush = () => {
-    if (buf) {
-      appendHighlighted(parent, buf, parsedQuery);
-      buf = "";
-    }
+function richOpts(parsedQuery) {
+  return {
+    highlight: parsedQuery ? (parent, text) => appendHighlighted(parent, text, parsedQuery) : null,
+    isHit: parsedQuery ? (tex) => queryHitsRaw(tex, parsedQuery) : null,
+    onImageClick: (src, caption) => openLightbox(src, caption),
   };
-
-  while (i < s.length) {
-    // Escaped markdown/math punctuation
-    if (s[i] === "\\" && i + 1 < s.length && (s[i + 1] === "$" || s[i + 1] === "`" || s[i + 1] === "*")) {
-      buf += s[i + 1];
-      i += 2;
-      continue;
-    }
-
-    // Inline code `...`
-    if (s[i] === "`") {
-      const end = s.indexOf("`", i + 1);
-      if (end !== -1) {
-        flush();
-        const code = document.createElement("code");
-        code.className = "qbank-inline-code";
-        appendHighlighted(code, s.slice(i + 1, end), parsedQuery);
-        parent.appendChild(code);
-        i = end + 1;
-        continue;
-      }
-    }
-
-    // Inline image ![alt](src)
-    if (s[i] === "!" && s[i + 1] === "[") {
-      const altEnd = s.indexOf("]", i + 2);
-      if (altEnd !== -1 && s[altEnd + 1] === "(") {
-        const urlEnd = s.indexOf(")", altEnd + 2);
-        if (urlEnd !== -1) {
-          flush();
-          parent.appendChild(makeImageEl(s.slice(altEnd + 2, urlEnd), s.slice(i + 2, altEnd), true));
-          i = urlEnd + 1;
-          continue;
-        }
-      }
-    }
-
-    // Display math $$...$$ or \[...\]
-    if (s.startsWith("$$", i)) {
-      const end = findDelimClose(s, "$$", i + 2);
-      if (end !== -1) {
-        flush();
-        parent.appendChild(renderMathNode(s.slice(i + 2, end).trim(), true, parsedQuery));
-        i = end + 2;
-        continue;
-      }
-    }
-    if (s.startsWith("\\[", i)) {
-      const end = findDelimClose(s, "\\]", i + 2);
-      if (end !== -1) {
-        flush();
-        parent.appendChild(renderMathNode(s.slice(i + 2, end).trim(), true, parsedQuery));
-        i = end + 2;
-        continue;
-      }
-    }
-
-    // Inline math \(...\)
-    if (s.startsWith("\\(", i)) {
-      const end = findDelimClose(s, "\\)", i + 2);
-      if (end !== -1) {
-        flush();
-        parent.appendChild(renderMathNode(s.slice(i + 2, end).trim(), false, parsedQuery));
-        i = end + 2;
-        continue;
-      }
-    }
-
-    // Inline math $...$ (Pandoc-style guard against currency like "$5 and $10")
-    if (s[i] === "$" && s[i + 1] !== "$" && i + 1 < s.length && !/\s/.test(s[i + 1])) {
-      const prev = i > 0 ? s[i - 1] : "";
-      if (!/\d/.test(prev)) {
-        const end = findInlineDollarClose(s, i + 1);
-        if (end !== -1) {
-          flush();
-          parent.appendChild(renderMathNode(s.slice(i + 1, end).trim(), false, parsedQuery));
-          i = end + 1;
-          continue;
-        }
-      }
-    }
-
-    // Bold **...**
-    if (s.startsWith("**", i)) {
-      const end = s.indexOf("**", i + 2);
-      if (end !== -1 && end > i + 2) {
-        flush();
-        const strong = document.createElement("strong");
-        appendInline(strong, s.slice(i + 2, end), parsedQuery);
-        parent.appendChild(strong);
-        i = end + 2;
-        continue;
-      }
-    }
-
-    buf += s[i];
-    i += 1;
-  }
-
-  flush();
-}
-
-function splitTableCells(line) {
-  let trimmed = line.trim();
-  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
-  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) trimmed = trimmed.slice(0, -1);
-
-  const cells = [];
-  let cur = "";
-  let inCode = false;
-  let inDollar = false;
-  let inParenMath = false;
-  for (let i = 0; i < trimmed.length; i += 1) {
-    const ch = trimmed[i];
-    if (ch === "\\" && i + 1 < trimmed.length) {
-      if (trimmed[i + 1] === "|" && !inCode && !inDollar && !inParenMath) {
-        cur += "|";
-        i += 1;
-        continue;
-      }
-      if (trimmed[i + 1] === "(" && !inCode && !inDollar) inParenMath = true;
-      else if (trimmed[i + 1] === ")" && inParenMath) inParenMath = false;
-      cur += ch + trimmed[i + 1];
-      i += 1;
-      continue;
-    }
-    if (ch === "`" && !inDollar && !inParenMath) {
-      inCode = !inCode;
-      cur += ch;
-      continue;
-    }
-    if (ch === "$" && !inCode && !inParenMath) {
-      inDollar = !inDollar;
-      cur += ch;
-      continue;
-    }
-    if (ch === "|" && !inCode && !inDollar && !inParenMath) {
-      cells.push(cur.trim());
-      cur = "";
-      continue;
-    }
-    cur += ch;
-  }
-  cells.push(cur.trim());
-  return cells;
-}
-
-function isTableSeparatorRow(line) {
-  const cells = splitTableCells(line);
-  return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
-}
-
-function parseTableAlignments(line) {
-  return splitTableCells(line).map((c) => {
-    if (c.startsWith(":") && c.endsWith(":")) return "align-center";
-    if (c.endsWith(":")) return "align-right";
-    return "align-left";
-  });
-}
-
-function buildTableEl(headerLine, sepLine, bodyLines, parsedQuery) {
-  const wrap = document.createElement("div");
-  wrap.className = "table-scroll-container t-matrix qbank-table-wrap";
-  wrap.setAttribute("role", "region");
-  wrap.setAttribute("aria-label", "题目表格");
-  wrap.setAttribute("tabindex", "0");
-  const table = document.createElement("table");
-  table.className = "qbank-table";
-
-  const aligns = parseTableAlignments(sepLine);
-  const thead = document.createElement("thead");
-  const hrow = document.createElement("tr");
-  splitTableCells(headerLine).forEach((cell, idx) => {
-    const th = document.createElement("th");
-    th.className = aligns[idx] || "align-left";
-    appendInline(th, cell, parsedQuery);
-    hrow.appendChild(th);
-  });
-  thead.appendChild(hrow);
-  table.appendChild(thead);
-
-  const tbody = document.createElement("tbody");
-  for (const line of bodyLines) {
-    const tr = document.createElement("tr");
-    const cells = splitTableCells(line);
-    for (let idx = 0; idx < aligns.length; idx += 1) {
-      const td = document.createElement("td");
-      td.className = aligns[idx] || "align-left";
-      appendInline(td, cells[idx] ?? "", parsedQuery);
-      tr.appendChild(td);
-    }
-    tbody.appendChild(tr);
-  }
-  table.appendChild(tbody);
-  wrap.appendChild(table);
-  return wrap;
-}
-
-const STANDALONE_IMG_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
-
-function appendRichBlock(parent, text, parsedQuery) {
-  const raw = String(text ?? "").replace(/\r\n?/g, "\n");
-  if (!raw) return;
-
-  const container = document.createElement("div");
-  container.className = "qbank-rich";
-
-  const lines = raw.split("\n");
-  let i = 0;
-  let paraLines = [];
-
-  const flushPara = () => {
-    if (paraLines.length === 0) return;
-    const p = document.createElement("p");
-    p.className = "qbank-rich-p";
-    paraLines.forEach((ln, idx) => {
-      if (idx > 0) p.appendChild(document.createElement("br"));
-      appendInline(p, ln, parsedQuery);
-    });
-    container.appendChild(p);
-    paraLines = [];
-  };
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      flushPara();
-      i += 1;
-      continue;
-    }
-
-    // Fenced code block
-    const fenceMatch = /^```([^\s`]*)\s*$/.exec(trimmed);
-    if (fenceMatch) {
-      flushPara();
-      const lang = fenceMatch[1] || "";
-      const codeLines = [];
-      i += 1;
-      while (i < lines.length && !/^```\s*$/.test(lines[i].trim())) {
-        codeLines.push(lines[i]);
-        i += 1;
-      }
-      if (i < lines.length) i += 1;
-      const pre = document.createElement("pre");
-      pre.className = "qbank-code";
-      const code = document.createElement("code");
-      if (lang) code.setAttribute("data-lang", lang);
-      appendHighlighted(code, codeLines.join("\n"), parsedQuery);
-      pre.appendChild(code);
-      container.appendChild(pre);
-      continue;
-    }
-
-    // Standalone display math block $$...$$ or \[...\]
-    if (trimmed.startsWith("$$")) {
-      const sameLineEnd = trimmed.indexOf("$$", 2);
-      if (sameLineEnd !== -1 && sameLineEnd === trimmed.length - 2) {
-        flushPara();
-        container.appendChild(renderMathNode(trimmed.slice(2, sameLineEnd).trim(), true, parsedQuery));
-        i += 1;
-        continue;
-      }
-      if (trimmed === "$$") {
-        flushPara();
-        const mathLines = [];
-        i += 1;
-        while (i < lines.length && lines[i].trim() !== "$$") {
-          mathLines.push(lines[i]);
-          i += 1;
-        }
-        if (i < lines.length) i += 1;
-        container.appendChild(renderMathNode(mathLines.join("\n").trim(), true, parsedQuery));
-        continue;
-      }
-    }
-    if (trimmed.startsWith("\\[")) {
-      if (trimmed.endsWith("\\]") && trimmed.length >= 4) {
-        flushPara();
-        container.appendChild(renderMathNode(trimmed.slice(2, -2).trim(), true, parsedQuery));
-        i += 1;
-        continue;
-      }
-      if (trimmed === "\\[") {
-        flushPara();
-        const mathLines = [];
-        i += 1;
-        while (i < lines.length && lines[i].trim() !== "\\]") {
-          mathLines.push(lines[i]);
-          i += 1;
-        }
-        if (i < lines.length) i += 1;
-        container.appendChild(renderMathNode(mathLines.join("\n").trim(), true, parsedQuery));
-        continue;
-      }
-    }
-
-    // Markdown pipe table
-    if (
-      line.includes("|") &&
-      i + 1 < lines.length &&
-      lines[i + 1].includes("|") &&
-      isTableSeparatorRow(lines[i + 1])
-    ) {
-      flushPara();
-      const headerLine = line;
-      const sepLine = lines[i + 1];
-      const bodyLines = [];
-      i += 2;
-      while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
-        bodyLines.push(lines[i]);
-        i += 1;
-      }
-      container.appendChild(buildTableEl(headerLine, sepLine, bodyLines, parsedQuery));
-      continue;
-    }
-
-    // Standalone image / circuit diagram
-    const imgMatch = STANDALONE_IMG_RE.exec(trimmed);
-    if (imgMatch) {
-      flushPara();
-      container.appendChild(makeFigureEl(imgMatch[2], imgMatch[1]));
-      i += 1;
-      continue;
-    }
-
-    paraLines.push(line);
-    i += 1;
-  }
-
-  flushPara();
-  parent.appendChild(container);
 }
 
 function countTypes(items) {
@@ -1207,7 +763,7 @@ function renderAnswerSheet() {
 
       const body = document.createElement("div");
       body.className = "answer-sheet-subj-body";
-      appendRichBlock(body, item.answerText, null);
+      appendRichBlock(body, item.answerText, richOpts(null));
       const altText = formatAltSummary(item);
       if (altText) {
         const altLine = document.createElement("div");
@@ -1217,7 +773,7 @@ function renderAnswerSheet() {
         altLabel.textContent = "另见：";
         altLine.appendChild(altLabel);
         const altSpan = document.createElement("span");
-        appendInline(altSpan, altText, null);
+        appendInline(altSpan, altText, richOpts(null));
         altLine.appendChild(altSpan);
         body.appendChild(altLine);
       }
@@ -1304,7 +860,7 @@ function buildChoicesList(item, parsedQuery) {
 
     const textSpan = document.createElement("span");
     textSpan.className = "opt-body";
-    appendInline(textSpan, opt, state.mode === "all" ? parsedQuery : null);
+    appendInline(textSpan, opt, richOpts(state.mode === "all" ? parsedQuery : null));
     li.appendChild(textSpan);
     ul.appendChild(li);
   });
@@ -1328,7 +884,7 @@ function buildAnswerDisclosure(item, parsedQuery, card) {
     }
     const ansBody = document.createElement("div");
     ansBody.className = "answer-body";
-    appendRichBlock(ansBody, item.answerText, state.mode === "question" ? null : parsedQuery);
+    appendRichBlock(ansBody, item.answerText, richOpts(state.mode === "question" ? null : parsedQuery));
     ansRow.appendChild(ansBody);
     body.appendChild(ansRow);
 
@@ -1345,7 +901,7 @@ function buildAnswerDisclosure(item, parsedQuery, card) {
         : item.altAnswers
             .map((indices) => indices.map((i) => item.choices[i]).filter(Boolean).join(" / "))
             .join(" | ");
-      appendInline(altText, altJoined, state.mode === "question" ? null : parsedQuery);
+      appendInline(altText, altJoined, richOpts(state.mode === "question" ? null : parsedQuery));
       altLine.appendChild(altText);
       body.appendChild(altLine);
     }
@@ -1366,7 +922,7 @@ function buildCard(match, parsedQuery, index) {
 
   const stem = document.createElement("div");
   stem.className = "stem stem-rich";
-  appendRichBlock(stem, item.question, state.mode === "answer" ? null : parsedQuery);
+  appendRichBlock(stem, item.question, richOpts(state.mode === "answer" ? null : parsedQuery));
   card.appendChild(stem);
 
   if (item.type !== "boolean" && !isSubjectiveType(item.type)) {
@@ -1379,7 +935,7 @@ function buildCard(match, parsedQuery, index) {
       const isHit = Boolean(parsedQuery.norm && state.mode === "all" && queryHitsRaw(hintText, parsedQuery));
       card.appendChild(
         makeDisclosurePanel("hint", label, state.display.hint, isHit, (body) => {
-          appendRichBlock(body, hintText, state.mode === "all" ? parsedQuery : null);
+          appendRichBlock(body, hintText, richOpts(state.mode === "all" ? parsedQuery : null));
         }),
       );
     });
@@ -1391,7 +947,7 @@ function buildCard(match, parsedQuery, index) {
     const isHit = Boolean(parsedQuery.norm && state.mode === "all" && queryHitsRaw(item.explanation, parsedQuery));
     card.appendChild(
       makeDisclosurePanel("solution", "完整解答", state.display.solution, isHit, (body) => {
-        appendRichBlock(body, item.explanation, state.mode === "all" ? parsedQuery : null);
+        appendRichBlock(body, item.explanation, richOpts(state.mode === "all" ? parsedQuery : null));
       }),
     );
   }
@@ -1400,7 +956,7 @@ function buildCard(match, parsedQuery, index) {
     const isHit = Boolean(parsedQuery.norm && state.mode === "all" && queryHitsRaw(item.review, parsedQuery));
     card.appendChild(
       makeDisclosurePanel("review", "复盘", state.display.review, isHit, (body) => {
-        appendRichBlock(body, item.review, state.mode === "all" ? parsedQuery : null);
+        appendRichBlock(body, item.review, richOpts(state.mode === "all" ? parsedQuery : null));
       }),
     );
   }
@@ -1512,7 +1068,7 @@ function syncBankQueryParam(bankId) {
     const url = new URL(window.location.href);
     if (bankId) url.searchParams.set("bank", bankId);
     else url.searchParams.delete("bank");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(window.history.state ?? null, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
     // ignore in restricted environments
   }
@@ -2020,7 +1576,7 @@ function syncSrcQueryParam(rawUrl) {
     const url = new URL(window.location.href);
     if (rawUrl) url.searchParams.set("src", rawUrl);
     else url.searchParams.delete("src");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(window.history.state ?? null, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
     // ignore in restricted environments
   }
@@ -2123,6 +1679,7 @@ if (typeof window !== "undefined" && !initialBankHandled && (ALLOW_SRC_PARAM || 
     if (targetUrl) {
       void loadBankFromUrl(targetUrl, targetTitle).then(() => {
         if (initialQ) {
+          state.query = initialQ;
           els.query.value = initialQ;
           els.clearBtn.hidden = false;
           runSearch();

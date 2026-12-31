@@ -47,7 +47,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .shirone-tool-qsearch {
+  :root:not([data-mode="light"]):not([data-theme="light"]):not([data-theme="gray"]):not([data-theme="green"]):not([data-theme="cream"]) .shirone-tool-qsearch {
     --q-ok: #86efac;
     --q-ok-container: #0f291c;
     --q-ok-outline: #256343;

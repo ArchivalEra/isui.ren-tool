@@ -196,6 +196,8 @@ function buildWebSlot(): void {
     const raw = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
     chunks.push(`/* --- src/${file} --- */\n${stripModuleSyntaxForBrowser(stripTs(raw))}`);
   }
+  const richRaw = fs.readFileSync(path.join(ROOT, "web", "rich.js"), "utf8");
+  chunks.push(`/* --- web/rich.js --- */\n${stripModuleSyntaxForBrowser(richRaw)}`);
   const appRaw = fs.readFileSync(path.join(ROOT, "web", "app.js"), "utf8");
   chunks.push(appRaw);
   chunks.push("})();\n");

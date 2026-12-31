@@ -258,6 +258,7 @@ test("repository build includes shirone-reader shell and qbank-search slot witho
     const navJson = JSON.parse(fs.readFileSync(path.join(outDir, "assets", "nav-structure.json"), "utf8"));
     assert.equal(navJson.v, 1);
     assert.deepEqual(navJson.nodes, [
+      { id: "tool:qbank-editor", label: "qbank-editor", href: "qbank-editor/" },
       { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
     ]);
 
