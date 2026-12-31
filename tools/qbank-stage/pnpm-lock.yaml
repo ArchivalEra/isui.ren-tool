@@ -9,16 +9,17 @@ importers:
   .:
     devDependencies:
       qbank-search:
-        specifier: file:../qbank-search
-        version: file:../qbank-search
+        specifier: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz
+        version: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz
       shirone-reader:
         specifier: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
         version: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
 
 packages:
 
-  qbank-search@file:../qbank-search:
-    resolution: {directory: ../qbank-search, type: directory}
+  qbank-search@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz:
+    resolution: {integrity: sha512-4iTOu2m1gpG05N8hOb2hDRdpjezIGeZEL9kKS9JpBIiksxTIqiPGDS/7TQTOc7N0CYX+iGUS5XA7HW7vUDlsfQ==, tarball: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz}
+    version: 0.3.2
     engines: {node: '>=22.6'}
     hasBin: true
 
@@ -28,6 +29,6 @@ packages:
 
 snapshots:
 
-  qbank-search@file:../qbank-search: {}
+  qbank-search@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz: {}
 
   shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz: {}

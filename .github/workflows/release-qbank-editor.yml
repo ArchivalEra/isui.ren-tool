@@ -1,0 +1,118 @@
+# Package and publish qbank-editor as a verified GitHub Release tarball.
+# Triggered independently via tag: qbank-editor-v<version> (e.g. qbank-editor-v0.1.0).
+name: release-qbank-editor
+
+on:
+  push:
+    tags: ["qbank-editor-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tarball: ${{ steps.meta.outputs.tarball }}
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          check-latest: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Verify tag matches tools/qbank-editor/package.json version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-editor/package.json','utf8')).version")"
+          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-editor/package.json','utf8')).name")"
+          tag_ver="${GITHUB_REF_NAME#qbank-editor-v}"
+          if [ "$tag_ver" != "$pkg_ver" ]; then
+            echo "FAIL: tag ${GITHUB_REF_NAME} does not match tools/qbank-editor/package.json version ${pkg_ver}" >&2
+            exit 1
+          fi
+          slug_name="${pkg_name#@}"
+          slug_name="${slug_name//\//-}"
+          tarball="${slug_name}-${pkg_ver}.tgz"
+          echo "version=${pkg_ver}" >> "$GITHUB_OUTPUT"
+          echo "tarball=${tarball}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Einfacht seal and gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet 'cryptography==51.0.1'
+          python zreflect/trust.py --verify-seal
+          pnpm gates
+
+      - name: Install, build, test, and pack qbank-editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --dir tools/qbank-editor install --frozen-lockfile
+          pnpm --dir tools/qbank-editor build
+          pnpm --dir tools/qbank-editor test
+          mkdir -p dist-pkg
+          pnpm --dir tools/qbank-editor pack --pack-destination ../../dist-pkg
+          test -f "dist-pkg/${{ steps.meta.outputs.tarball }}"
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: qbank-editor-release-tarball
+          path: dist-pkg/${{ steps.meta.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: write
+    steps:
+      - name: Download verified tarball
+        uses: actions/download-artifact@v8
+        with:
+          name: qbank-editor-release-tarball
+          path: dist-pkg
+
+      - name: Attest tarball with GitHub OIDC
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist-pkg/${{ needs.verify.outputs.tarball }}
+
+      - name: Create SHA-256 checksum and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARBALL: ${{ needs.verify.outputs.tarball }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist-pkg && sha256sum "${TARBALL}" > "${TARBALL}.sha256")
+          notes="$(printf 'Install from GitHub Release tarball:\n\n```bash\npnpm add https://github.com/%s/releases/download/%s/%s\n```\n' "${GH_REPO}" "${GITHUB_REF_NAME}" "${TARBALL}")"
+          gh release create "${GITHUB_REF_NAME}" \
+            "dist-pkg/${TARBALL}" \
+            "dist-pkg/${TARBALL}.sha256" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "${notes}" \
+            --generate-notes

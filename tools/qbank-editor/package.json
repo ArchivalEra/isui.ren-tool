@@ -1,20 +1,61 @@
 {
   "name": "qbank-editor",
   "version": "0.1.0",
-  "private": true,
   "description": "Zero-backend structured JSONL question-bank editor with WebP/SVG image slots, visual table editor, live KaTeX preview, and strict validateJsonlRecord checks.",
   "type": "module",
   "license": "MPL-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.6"
   },
+  "homepage": "https://isui.ren/tool/qbank-editor/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "keywords": [
+    "qbank",
+    "question-bank",
+    "jsonl",
+    "editor",
+    "katex",
+    "webp",
+    "table",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "tools/qbank-editor"
+  },
+  "exports": {
+    "./web/fragment": "./web/fragment.html",
+    "./web/tool.css": "./web/tool.css",
+    "./web/app.js": "./web/app.js",
+    "./web/image-utils.js": "./web/image-utils.js",
+    "./web/table-utils.js": "./web/table-utils.js",
+    "./dist/index.html": "./dist/index.html",
+    "./dist/tool.js": "./dist/tool.js",
+    "./dist/tool.css": "./dist/tool.css",
+    "./dist/qbank-preview.css": "./dist/qbank-preview.css",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
+  },
+  "files": [
+    "dist",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
     "test": "node --test test/qbank-editor.test.ts"
   },
   "devDependencies": {
     "katex": "^0.16.22",
-    "qbank-search": "file:../qbank-search",
+    "qbank-search": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz",
     "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
   }
 }

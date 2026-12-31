@@ -17,7 +17,9 @@
 # ---- workflows ----
 !/.github/workflows/pages.yml
 !/.github/workflows/qbank-search-ci.yml
+!/.github/workflows/release-qbank-editor.yml
 !/.github/workflows/release-qbank-search.yml
+!/.github/workflows/release-qbank-stage.yml
 
 # ---- shared site assets ----
 !/src/assets/favicon/brand-static.webp
@@ -33,6 +35,7 @@
 
 # ---- tools (flat self-contained slots; dist/ and node_modules/ stay ignored) ----
 !/tools/qbank-editor/LICENSE
+!/tools/qbank-editor/README.md
 !/tools/qbank-editor/package.json
 !/tools/qbank-editor/pnpm-lock.yaml
 !/tools/qbank-editor/scripts/build.ts
