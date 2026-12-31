@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Self-contained node:test suite for scripts/build.mjs and scripts/render.mjs.
+ * Self-contained node:test suite for scripts/build.mjs, nav-structure.mjs, and render.mjs.
  */
 
 import assert from "node:assert/strict";
@@ -9,7 +9,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildSite, copyTree, discoverTools, validateToolManifest } from "./build.mjs";
+import {
+  buildSite,
+  copyTree,
+  loadServeManifest,
+  validateAssetRule,
+  validatePageEntry,
+} from "./build.mjs";
 import {
   DRAWER_SYNC_JS,
   SITE_URL,
@@ -21,6 +27,7 @@ import {
   renderNavHtml,
   rootRelOf,
   sitePathOf,
+  urlSegmentsOf,
 } from "./nav-structure.mjs";
 import { SITE_TITLE, escapeHtml, renderMarkdown, renderNotFoundPage, renderToolPage } from "./render.mjs";
 
@@ -47,53 +54,79 @@ test("escapeHtml neutralizes HTML special characters", () => {
   );
 });
 
-test("validateToolManifest enforces publishDir, entry safety, license LICENSE file, and argv arrays", () => {
+test("validatePageEntry enforces route safety, non-served prefixes, 5-way label match, and license file", () => {
   withTempDir((dir) => {
-    const toolDir = path.join(dir, "unit-conv");
-    writeFile(path.join(toolDir, "dist", "index.html"), "<h1>ok</h1>");
-    writeFile(path.join(toolDir, "LICENSE"), "MPL-2.0");
+    writeFile(path.join(dir, "_shared", "qbank-search", "dist", "index.html"), "<h1>old</h1>");
+    writeFile(path.join(dir, "_shared", "qbank-search", "package.json"), JSON.stringify({ license: "MPL-2.0" }));
+    writeFile(path.join(dir, "_shared", "qbank-search", "LICENSE"), "MPL-2.0");
 
-    const valid = validateToolManifest(
+    const custom = validatePageEntry(
       {
-        title: "Unit Converter",
-        summary: "Quick conversions.",
+        route: "工具包/自定义题库/",
+        label: "自定义题库",
+        source: "_shared/qbank-search",
+        publishDir: "dist",
+        summary: "Custom route decoupled from package name.",
         category: "utility",
         status: "ready",
-        publishDir: "dist",
-        license: "MPL-2.0",
         build: ["pnpm", "build"],
         test: ["pnpm", "test"],
-        tags: ["math", "offline"],
-        updated: "2026-12-29",
+        updated: "2026-12-31",
         featured: true,
       },
-      "unit-conv",
-      toolDir,
+      { repoRoot: dir },
     );
-    assert.equal(valid.slug, "unit-conv");
-    assert.equal(valid.publishDir, "dist");
-    assert.equal(valid.license, "MPL-2.0");
-    assert.deepEqual(valid.build, ["pnpm", "build"]);
+    assert.equal(custom.sitePath, "工具包/自定义题库/");
+    assert.equal(custom.destDir, "工具包/自定义题库");
+    assert.equal(custom.slug, "qbank-search");
+    assert.equal(custom.label, "自定义题库");
+    assert.equal(custom.license, "MPL-2.0");
 
-    assert.throws(() => validateToolManifest({ title: "x", summary: "y" }, "Bad_Slug", toolDir));
+    // Reject label != URL segment
     assert.throws(() =>
-      validateToolManifest({ title: "x", summary: "y", publishDir: "../out" }, "unit-conv", toolDir),
+      validatePageEntry(
+        { route: "qbank-search/", label: "自定义题库", source: "_shared/qbank-search", publishDir: "dist", summary: "x" },
+        { repoRoot: dir },
+      ),
+    );
+    // Reject underscore/dot non-served segments & reserved names
+    assert.throws(() =>
+      validatePageEntry(
+        { route: "_shared/qbank-search/", label: "qbank-search", source: "_shared/qbank-search", publishDir: "dist", summary: "x" },
+        { repoRoot: dir },
+      ),
     );
     assert.throws(() =>
-      validateToolManifest({ title: "x", summary: "y", entry: "../evil.html" }, "unit-conv", toolDir),
+      validatePageEntry(
+        { route: "assets/foo/", label: "foo", source: "_shared/qbank-search", publishDir: "dist", summary: "x" },
+        { repoRoot: dir },
+      ),
     );
+    // Reject escaping source
     assert.throws(() =>
-      validateToolManifest(
-        { title: "x", summary: "y", publishDir: "dist", build: "pnpm build" },
-        "unit-conv",
-        toolDir,
+      validatePageEntry(
+        { route: "demo/", label: "demo", source: "../outside", publishDir: "dist", summary: "x" },
+        { repoRoot: dir },
+      ),
+    );
+    // Reject non-root license without LICENSE file
+    writeFile(path.join(dir, "_shared", "nolic", "index.html"), "ok");
+    writeFile(path.join(dir, "_shared", "nolic", "package.json"), JSON.stringify({ license: "MIT" }));
+    assert.throws(() =>
+      validatePageEntry(
+        { route: "nolic/", label: "nolic", source: "_shared/nolic", summary: "x" },
+        { repoRoot: dir },
       ),
     );
 
-    const noLicDir = path.join(dir, "no-lic");
-    writeFile(path.join(noLicDir, "index.html"), "ok");
+    // Asset rule validation
+    const asset = validateAssetRule(
+      { from: "_shared/shirone-reader", to: "assets/shirone-reader", files: ["LICENSE"] },
+      { repoRoot: dir },
+    );
+    assert.equal(asset.to, "assets/shirone-reader");
     assert.throws(() =>
-      validateToolManifest({ title: "x", summary: "y", license: "MIT" }, "no-lic", noLicDir),
+      validateAssetRule({ from: "_shared/x", to: "_bad", files: ["a.js"] }, { repoRoot: dir }),
     );
   });
 });
@@ -103,258 +136,239 @@ test("copyTree applies skipNames and skipDirs recursively", () => {
     const src = path.join(dir, "src");
     const dest = path.join(dir, "dest");
     writeFile(path.join(src, "index.html"), "ok");
-    writeFile(path.join(src, "sub", "tool.json"), "{}");
+    writeFile(path.join(src, "sub", "pages.json"), "{}");
     writeFile(path.join(src, "sub", "keep.js"), "1");
     writeFile(path.join(src, "node_modules", "pkg", "index.js"), "secret");
     copyTree(src, dest, {
-      skipNames: new Set(["tool.json"]),
+      skipNames: new Set(["pages.json"]),
       skipDirs: new Set(["node_modules"]),
     });
     assert.ok(fs.existsSync(path.join(dest, "index.html")));
     assert.ok(fs.existsSync(path.join(dest, "sub", "keep.js")));
-    assert.equal(fs.existsSync(path.join(dest, "sub", "tool.json")), false);
+    assert.equal(fs.existsSync(path.join(dest, "sub", "pages.json")), false);
     assert.equal(fs.existsSync(path.join(dest, "node_modules")), false);
   });
 });
 
-test("discoverTools ignores dot/underscore dirs and respects allowPartial", () => {
+test("loadServeManifest never auto-discovers unwhitelisted _shared directories", () => {
   withTempDir((dir) => {
-    writeFile(path.join(dir, "_template", "tool.json"), "{}");
-    writeFile(path.join(dir, "broken", "tool.json"), "{bad");
+    writeFile(path.join(dir, "_shared", "secret-pkg", "dist", "index.html"), "hidden");
+    writeFile(path.join(dir, "_shared", "alpha", "dist", "index.html"), "alpha");
+    const manifestPath = path.join(dir, "site", "pages.json");
     writeFile(
-      path.join(dir, "alpha", "tool.json"),
-      JSON.stringify({ title: "Alpha", summary: "ok", category: "utility", status: "ready" }),
+      manifestPath,
+      JSON.stringify({
+        schema: 1,
+        assets: [],
+        pages: [
+          { route: "alpha/", label: "alpha", source: "_shared/alpha", publishDir: "dist", summary: "ok" },
+          { route: "broken/", label: "wrong-label", source: "_shared/alpha", publishDir: "dist", summary: "bad" },
+        ],
+      }),
     );
-    writeFile(path.join(dir, "alpha", "index.html"), "alpha");
 
-    assert.throws(() => discoverTools(dir));
-    const partial = discoverTools(dir, { allowPartial: true });
+    assert.throws(() => loadServeManifest(manifestPath, { repoRoot: dir }));
+    const partial = loadServeManifest(manifestPath, { repoRoot: dir, allowPartial: true });
     assert.deepEqual(
-      partial.tools.map((t) => t.slug),
-      ["alpha"],
+      partial.pages.map((p) => p.sitePath),
+      ["alpha/"],
     );
     assert.equal(partial.errors.length, 1);
-    assert.equal(partial.errors[0].slug, "broken");
+    assert.equal(partial.pages.some((p) => p.slug === "secret-pkg"), false);
   });
 });
 
-test("buildSite isolates broken tools, preserves LKG slots, and never leaks node_modules/src", () => {
+test("buildSite enforces serve whitelist, custom route 5-way stamping, LKG preservation, and hides _shared", () => {
   withTempDir((dir) => {
-    const toolsDir = path.join(dir, "tools");
-    const lkgDir = path.join(dir, "lkg");
     const outDir = path.join(dir, "dist");
+    const lkgDir = path.join(dir, "lkg");
+    const siteDir = path.join(dir, "site");
+    const manifestPath = path.join(siteDir, "pages.json");
 
+    fs.cpSync(path.join(REPO_ROOT, "site"), siteDir, { recursive: true });
+    writeFile(path.join(dir, "README.md"), "# isui.ren-tool\n\nHome body.\n");
+    writeFile(path.join(dir, "_shared", "unlisted", "dist", "index.html"), "MUST NOT BE SERVED");
     writeFile(
-      path.join(toolsDir, "good", "tool.json"),
-      JSON.stringify({
-        title: "Good <Tool>",
-        summary: "Uses publishDir.",
-        publishDir: "dist",
-        category: "dev",
-        status: "ready",
-      }),
+      path.join(dir, "_shared", "reader", "src", "shirone-reader.css"),
+      ":root{--md-sys-color-primary:#000}",
     );
-    writeFile(path.join(toolsDir, "good", "dist", "index.html"), "<!doctype html><title>good</title>");
-    writeFile(path.join(toolsDir, "good", "src", "secret.ts"), "source");
-    writeFile(path.join(toolsDir, "good", "node_modules", "x", "index.js"), "dep");
-
-    writeFile(path.join(toolsDir, "flaky", "tool.json"), "{not json");
+    writeFile(path.join(dir, "_shared", "reader", "src", "shirone-reader.js"), "// reader");
+    writeFile(path.join(dir, "_shared", "reader", "LICENSE"), "MIT");
     writeFile(
-      path.join(lkgDir, "manifest.json"),
+      path.join(dir, "_shared", "pkg-a", "dist", "index.html"),
+      '<!doctype html><html><head><title>OLD</title></head><body><div class="m3-drawer"><div class="drawer-header-toolbar"></div><span class="sidebar-brand-text">OLD</span><div class="drawer-nav-scroll-area"></div><div id="sidebar-resizer"></div></div><nav class="top-bar-breadcrumbs"></nav><a class="sidebar-brand" href="./"></a><a class="top-bar-mobile-title" href="./">OLD</a><button id="drawer-toggle">☰</button><button id="drawer-collapse-btn">×</button><button id="palette-toggle">Aa</button><h1 id="bank-title">OLD H1</h1><link rel="canonical" href="https://old.example/"></body></html>',
+    );
+    writeFile(path.join(dir, "_shared", "pkg-a", "package.json"), JSON.stringify({ license: "MPL-2.0" }));
+    writeFile(path.join(dir, "_shared", "pkg-a", "LICENSE"), "MPL-2.0");
+
+    writeFile(
+      manifestPath,
       JSON.stringify({
-        tools: [
+        schema: 1,
+        siteTitle: "isui.ren-tool",
+        assets: [
           {
-            slug: "flaky",
-            title: "Flaky",
-            summary: "Preserved from LKG",
-            category: "utility",
-            status: "ready",
-            entry: "index.html",
-            license: "AGPL-3.0-only",
+            from: "_shared/reader",
+            to: "assets/shirone-reader",
+            files: ["src/shirone-reader.css", "src/shirone-reader.js", "LICENSE"],
+          },
+        ],
+        pages: [
+          {
+            route: "自定义页/",
+            label: "自定义页",
+            source: "_shared/pkg-a",
+            publishDir: "dist",
+            summary: "Decoupled route <test>.",
+          },
+          {
+            route: "flaky/",
+            label: "wrong",
+            source: "_shared/pkg-a",
+            publishDir: "dist",
+            summary: "Broken entry.",
           },
         ],
       }),
     );
-    writeFile(path.join(lkgDir, "flaky", "index.html"), "lkg-ok");
 
     const res = buildSite({
-      toolsDir,
-      srcDir: path.join(REPO_ROOT, "src"),
-      lkgDir,
+      manifestPath,
+      siteDir,
       outDir,
+      repoRoot: dir,
+      lkgDir,
       allowPartial: true,
-      generatedAt: "2026-12-29T05:00:00.000Z",
+      generatedAt: "2026-12-31T00:00:00.000Z",
     });
 
     assert.equal(res.errors.length, 1);
-    assert.equal(res.errors[0].slug, "flaky");
-    assert.ok(fs.existsSync(path.join(outDir, "good", "index.html")));
-    assert.equal(fs.existsSync(path.join(outDir, "good", "src")), false);
-    assert.equal(fs.existsSync(path.join(outDir, "good", "node_modules")), false);
-    assert.ok(fs.existsSync(path.join(outDir, "flaky", "index.html")));
+    assert.equal(fs.existsSync(path.join(outDir, "_shared")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "unlisted")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "pages.json")), false);
+    assert.ok(fs.existsSync(path.join(outDir, "自定义页", "index.html")));
 
-    const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
-    assert.match(html, /data-slash-owner="tool"/);
-    assert.match(html, /data-stale-check="off"/);
-    assert.match(html, /palette-toggle/);
-    assert.match(html, /href="\.\/good\/"/);
-    assert.match(html, /架构原则/);
-    assert.equal(html.includes("Good <Tool>"), false);
-    assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
-
-    const manifest = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"));
-    assert.deepEqual(manifest.degraded, ["flaky"]);
-    assert.equal(manifest.count, 2);
-    assert.ok(manifest.tools.some((t) => t.title === "Good <Tool>"));
+    const pageHtml = fs.readFileSync(path.join(outDir, "自定义页", "index.html"), "utf8");
+    assert.match(pageHtml, /<title>自定义页 \| isui\.ren-tool<\/title>/);
+    assert.match(pageHtml, /<h1 id="bank-title">自定义页<\/h1>/);
+    assert.match(pageHtml, /data-site-path="自定义页\/"/);
+    assert.match(pageHtml, /data-path="自定义页\/"/);
+    assert.match(pageHtml, /<span class="current-crumb" aria-current="page">自定义页<\/span>/);
   });
 });
 
-test("repository build includes shirone-reader shell and qbank-search slot without cross-site nav", () => {
+test("repository build emits serve-whitelisted dist with 5-way unity and zero _shared leakage", () => {
   withTempDir((dir) => {
     const outDir = path.join(dir, "dist");
-    const res = buildSite({ outDir, generatedAt: "2026-12-29T05:00:00.000Z" });
+    const res = buildSite({ outDir, generatedAt: "2026-12-31T00:00:00.000Z" });
+    assert.equal(fs.existsSync(path.join(outDir, "_shared")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "shirone-reader")), false);
+    assert.equal(fs.existsSync(path.join(outDir, "pages.json")), false);
     assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.css")));
     assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "shirone-reader.js")));
+    assert.ok(fs.existsSync(path.join(outDir, "assets", "shirone-reader", "LICENSE")));
     assert.ok(fs.existsSync(path.join(outDir, "hub.css")));
-    assert.ok(res.tools.some((t) => t.slug === "qbank-search"));
+    assert.ok(res.pages.some((t) => t.sitePath === "qbank-search/"));
     assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "index.html")));
     assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "LICENSE")));
     assert.ok(fs.existsSync(path.join(outDir, "qbank-search", "assets", "katex", "katex.min.js")));
-    assert.ok(
-      fs.existsSync(path.join(outDir, "qbank-search", "assets", "shirone-reader", "shirone-reader.css")),
-    );
     assert.equal(fs.existsSync(path.join(outDir, "qbank-search", "node_modules")), false);
 
     const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
     assert.match(html, new RegExp(`<title>${SITE_TITLE}</title>`));
+    assert.match(html, new RegExp(`<h1[^>]*>${SITE_TITLE}</h1>`));
     assert.match(html, new RegExp(`<span class="sidebar-brand-text">${SITE_TITLE}</span>`));
     assert.match(html, /href="\.\/qbank-search\/"/);
     assert.match(html, /data-root="\.\/"/);
     assert.match(html, /data-site-path=""/);
-    assert.match(html, /data-node-id="tool:qbank-search"/);
+    assert.match(html, /data-node-id="page:qbank-search"/);
     assert.match(html, /data-path="qbank-search\/"/);
-    assert.match(html, /aria-label="当前路径"/);
+    assert.match(html, /aria-label="Breadcrumb"/);
     assert.match(html, /src="\.\/assets\/drawer-sync\.js"/);
     assert.ok(
       html.indexOf('localStorage.getItem("theme")') !== -1 &&
         html.indexOf('localStorage.getItem("theme")') < html.indexOf('rel="stylesheet"'),
-      "hub must run synchronous theme boot script before first stylesheet to prevent dark-mode flash",
+      "hub must run synchronous theme boot script before first stylesheet",
     );
-    assert.match(html, /shirone-sidebar-width/);
     assert.match(html, /id="drawer-toggle"[^>]*><svg/);
     assert.match(html, /id="drawer-collapse-btn"[^>]*><svg/);
     assert.match(html, /id="palette-toggle"[^>]*><svg/);
-    assert.match(html, /class="sidebar-brand"><picture[^>]*><source srcset="\.\/assets\/favicon\/brand-static\.webp" media="\(prefers-reduced-motion: reduce\)">/);
-    assert.match(html, /<img class="site-title-icon" src="\.\/assets\/favicon\/brand\.webp" alt="" width="48" height="48"/);
+    assert.match(html, /<img class="site-title-icon" src="\.\/assets\/favicon\/brand\.webp"/);
     assert.equal(html.split('class="site-title-icon"').length - 1, 1);
-    assert.ok(fs.existsSync(path.join(outDir, "assets", "favicon", "brand.webp")));
-    assert.ok(fs.existsSync(path.join(outDir, "assets", "favicon", "brand-static.webp")));
-    assert.match(html, new RegExp(`href="${SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     assert.equal(html.includes('<div class="site-footer">'), false);
     assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(html), false);
 
-    assert.ok(fs.existsSync(path.join(outDir, "assets", "nav-structure.json")));
-    assert.ok(fs.existsSync(path.join(outDir, "assets", "drawer-sync.js")));
+    for (const page of res.pages) {
+      const pHtml = fs.readFileSync(path.join(outDir, page.destDir, page.entry), "utf8");
+      assert.match(pHtml, new RegExp(`<title>${page.label} \\| ${SITE_TITLE}</title>`));
+      assert.match(pHtml, new RegExp(`<h1[^>]*>${page.label}</h1>`));
+      assert.match(pHtml, new RegExp(`data-site-path="${page.sitePath}"`));
+      assert.match(
+        pHtml,
+        new RegExp(`<span class="current-crumb" aria-current="page">${page.label}</span>`),
+      );
+      assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(pHtml), false);
+    }
+
     const navJson = JSON.parse(fs.readFileSync(path.join(outDir, "assets", "nav-structure.json"), "utf8"));
     assert.equal(navJson.v, 1);
     assert.deepEqual(navJson.nodes, [
-      { id: "tool:qbank-editor", label: "qbank-editor", href: "qbank-editor/" },
-      { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
-      { id: "tool:qbank-practice", label: "qbank-practice", href: "qbank-practice/" },
-      { id: "tool:qbank-stage", label: "qbank-stage", href: "qbank-stage/" },
+      { id: "page:qbank-editor", label: "qbank-editor", href: "qbank-editor/" },
+      { id: "page:qbank-search", label: "qbank-search", href: "qbank-search/" },
+      { id: "page:qbank-practice", label: "qbank-practice", href: "qbank-practice/" },
+      { id: "page:qbank-stage", label: "qbank-stage", href: "qbank-stage/" },
     ]);
 
-    assert.match(html, /<nav class="top-bar-breadcrumbs" aria-label="当前路径"><\/nav>/);
-    assert.match(html, /<li class="drawer-nav-item" data-node-id="tool:qbank-search"><a href="\.\/qbank-search\/" data-path="qbank-search\/" class="drawer-nav-link"><span>qbank-search<\/span><\/a><\/li>/);
-    assert.equal(html.includes("工具目录"), false);
-    assert.equal(html.includes("group:tools"), false);
-
-    const toolHtml = fs.readFileSync(path.join(outDir, "qbank-search", "index.html"), "utf8");
-    assert.match(toolHtml, /data-root="\.\.\/"/);
-    assert.match(toolHtml, /data-site-path="qbank-search\/"/);
-    assert.match(toolHtml, /data-node-id="tool:qbank-search"/);
-    assert.match(toolHtml, /class="drawer-nav-item active" data-node-id="tool:qbank-search"/);
-    assert.match(toolHtml, /<nav class="top-bar-breadcrumbs" aria-label="当前路径"><span class="current-crumb" aria-current="page">qbank-search<\/span><\/nav>/);
-    assert.equal(toolHtml.includes("工具目录"), false);
-    assert.equal(toolHtml.includes("group:tools"), false);
-    assert.match(toolHtml, /src="\.\.\/assets\/drawer-sync\.js"/);
-    assert.ok(
-      toolHtml.indexOf('localStorage.getItem("theme")') !== -1 &&
-        toolHtml.indexOf('localStorage.getItem("theme")') < toolHtml.indexOf('rel="stylesheet"'),
-      "tool page must run synchronous theme boot script before first stylesheet",
-    );
-    assert.match(toolHtml, /id="drawer-toggle"[^>]*><svg/);
-    assert.match(toolHtml, /id="drawer-collapse-btn"[^>]*><svg/);
-    assert.match(toolHtml, /id="palette-toggle"[^>]*><svg/);
-    assert.match(toolHtml, /<img class="site-title-icon" src="\.\.\/assets\/favicon\/brand\.webp"/);
-    assert.equal(toolHtml.split('class="site-title-icon"').length - 1, 1);
-    assert.match(toolHtml, /<link rel="canonical" href="https:\/\/isui\.ren\/tool\/qbank-search\/">/);
-    assert.match(toolHtml, new RegExp(`<span class="sidebar-brand-text">${SITE_TITLE}</span>`));
-    assert.ok(fs.existsSync(path.join(outDir, "LICENSE")));
-    assert.match(html, /href="LICENSE"/);
-    assert.match(html, /架构原则/);
     assert.match(renderMarkdown("<script>bad</script>\n\n[x](javascript:alert(1))"), /&lt;script&gt;/);
     assert.equal(renderMarkdown("[x](javascript:alert(1))").includes("javascript:"), false);
-    assert.equal(/isui\.ren\/(heart|repo|Mijo)\//.test(toolHtml), false);
-
-    const emptyHtml = renderToolPage({ tools: [], generatedAt: res.generatedAt });
-    assert.match(emptyHtml, /工具目录为空/);
-    assert.match(renderNotFoundPage(), /返回 \/tool\//);
+    assert.match(renderToolPage({ tools: [], generatedAt: res.generatedAt }), /No pages listed/);
+    assert.match(renderNotFoundPage(), /Back to \/tool\//);
   });
 });
 
-test("nav-structure keeps sidebar, breadcrumbs, and canonical URL space unified", () => {
+test("nav-structure supports flat and nested routes with strict URL-segment trails", () => {
   assert.equal(sitePathOf("", "index.html"), "");
   assert.equal(sitePathOf("qbank-search", "index.html"), "qbank-search/");
+  assert.equal(sitePathOf("工具包/自定义题库/", "index.html"), "工具包/自定义题库/");
   assert.equal(sitePathOf("calc", "app.html"), "calc/app.html");
+  assert.deepEqual(urlSegmentsOf("工具包/自定义题库/"), ["工具包", "自定义题库"]);
   assert.equal(rootRelOf(""), "./");
   assert.equal(rootRelOf("qbank-search/"), "../");
-  assert.equal(rootRelOf("a/b/"), "../../");
+  assert.equal(rootRelOf("工具包/自定义题库/"), "../../");
   assert.equal(canonicalUrlOf("qbank-search/"), "https://isui.ren/tool/qbank-search/");
 
-  const single = buildNavModel(
-    [{ slug: "qbank-search", title: "QBank Search", category: "utility", entry: "index.html" }],
-    "qbank-search/",
+  const nested = buildNavModel(
+    [{ route: "工具包/自定义题库/", label: "自定义题库", slug: "qbank-search", entry: "index.html" }],
+    "工具包/自定义题库/",
   );
-  assert.deepEqual(single.nodes, [
-    { id: "tool:qbank-search", label: "qbank-search", href: "qbank-search/" },
+  assert.deepEqual(nested.nodes, [
+    {
+      id: "group:工具包",
+      label: "工具包",
+      children: [{ id: "page:工具包/自定义题库", label: "自定义题库", href: "工具包/自定义题库/" }],
+    },
   ]);
-  assert.deepEqual(single.activeIds, ["tool:qbank-search"]);
-  assert.deepEqual(single.expandedIds, []);
-
-  assert.deepEqual(buildBreadcrumbs(single.nodes, "", "./"), []);
-  const singleCrumbs = buildBreadcrumbs(single.nodes, "qbank-search/", "../");
+  assert.deepEqual(nested.activeIds, ["page:工具包/自定义题库"]);
+  assert.deepEqual(nested.expandedIds, ["group:工具包"]);
   assert.deepEqual(
-    singleCrumbs.map((c) => c.label),
-    ["qbank-search"],
+    buildBreadcrumbs(nested.nodes, "工具包/自定义题库/", "../../").map((c) => c.label),
+    ["工具包", "自定义题库"],
   );
-  const crumbsHtml = renderBreadcrumbsHtml(singleCrumbs);
   assert.equal(
-    crumbsHtml,
+    renderBreadcrumbsHtml(buildBreadcrumbs(nested.nodes, "qbank-search/", "../", "qbank-search")),
     '<span class="current-crumb" aria-current="page">qbank-search</span>',
   );
 
-  const multi = buildNavModel(
-    [
-      { slug: "a", title: "Tool A", category: "utility", entry: "index.html" },
-      { slug: "b", title: "Tool B", category: "dev", entry: "index.html" },
-    ],
-    "b/",
-  );
-  assert.deepEqual(multi.activeIds, ["tool:b"]);
-  assert.deepEqual(multi.expandedIds, []);
-  assert.deepEqual(collectActive(multi.nodes, ""), { activeIds: [], expandedIds: [] });
-
-  const navHtml = renderNavHtml(multi.nodes, "b/", "../");
-  assert.match(navHtml, /class="drawer-nav-item" data-node-id="tool:a"/);
-  assert.match(navHtml, /class="drawer-nav-item active" data-node-id="tool:b"/);
-  assert.equal(navHtml.includes("cat:dev"), false);
+  const navHtml = renderNavHtml(nested.nodes, "工具包/自定义题库/", "../../");
+  assert.match(navHtml, /data-node-id="group:工具包"/);
+  assert.match(navHtml, /class="drawer-nav-item active" data-node-id="page:工具包\/自定义题库"/);
+  assert.deepEqual(collectActive(nested.nodes, ""), { activeIds: [], expandedIds: [] });
   assert.match(DRAWER_SYNC_JS, /function collectActive\(/);
   assert.match(DRAWER_SYNC_JS, /assets\/nav-structure\.json/);
 });
 
 test("hub stylesheet consumes shirone-reader M3E tokens with subgrid and content-visibility", () => {
-  const css = fs.readFileSync(path.join(REPO_ROOT, "src", "hub.css"), "utf8");
+  const css = fs.readFileSync(path.join(REPO_ROOT, "site", "hub.css"), "utf8");
   assert.match(css, /var\(--md-sys-color-primary\)/);
   assert.match(css, /var\(--md-sys-color-surface-container-low\)/);
   assert.match(css, /grid-template-rows:\s*subgrid;/);

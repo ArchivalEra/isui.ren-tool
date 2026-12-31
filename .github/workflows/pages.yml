@@ -1,6 +1,6 @@
-# Build & deploy static isui.ren/tool hub to GitHub Pages using pnpm.
-# Each tool under tools/<slug>/ manages its own independent package.json & pnpm-lock.yaml.
-# Reverse-proxied at https://isui.ren/tool/ via EdgeOne middleware in ArchivalEra/isui.ren-heart.
+# Build & deploy static isui.ren/tool hub to GitHub Pages.
+# Non-served packages live under _shared/<pkg>/ (each manages its own package.json & pnpm-lock.yaml).
+# Only assets and pages whitelisted in site/pages.json enter dist/.
 name: pages
 
 on:
@@ -52,27 +52,28 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tools/*/pnpm-lock.yaml') }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('_shared/*/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
 
-      - name: Install root aggregator dependencies (shirone-reader)
-        run: pnpm install --frozen-lockfile
-
-      - name: Install, test, and build each tool independently
+      - name: Install, test, and build each _shared package independently
         shell: bash
         run: |
           set -u
           STRICT=0
           if [ "${{ github.event_name }}" = "pull_request" ]; then STRICT=1; fi
           FAILED=0
-          for d in tools/*/; do
+          for d in _shared/*/; do
             [ -d "$d" ] || continue
             base="$(basename "$d")"
             case "$base" in .*|_*) continue ;; esac
             if [ -f "$d/package.json" ]; then
-              echo "::group::tool:$base"
-              if ! (pnpm --dir "$d" install --frozen-lockfile && pnpm --dir "$d" build && pnpm --dir "$d" test); then
-                echo "::warning::Tool $base failed install/build/test"
+              echo "::group::pkg:$base"
+              if ! (
+                pnpm --dir "$d" install --frozen-lockfile &&
+                if node -e "const p=require('./$d/package.json'); process.exit(p.scripts&&p.scripts.build?0:1)"; then pnpm --dir "$d" build; fi &&
+                pnpm --dir "$d" test
+              ); then
+                echo "::warning::Package $base failed install/build/test"
                 FAILED=1
               fi
               echo "::endgroup::"
@@ -85,7 +86,7 @@ jobs:
       - name: Run aggregator tests
         run: pnpm test
 
-      - name: Build Pages bundle
+      - name: Build Pages bundle from site/pages.json whitelist
         shell: bash
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

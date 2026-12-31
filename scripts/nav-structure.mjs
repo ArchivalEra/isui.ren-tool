@@ -6,31 +6,45 @@
  * (`DRAWER_SYNC_JS`) directly from the real pure functions via `.toString()`.
  *
  * Canonical URL space (trailing slash for directories, empty string for hub root):
- *   Hub /tool/           -> ""
- *   Tool /tool/<slug>/   -> "<slug>/"
- *   Custom entry file    -> "<slug>/<entry>"
+ *   Hub /tool/             -> ""
+ *   Page /tool/<route>/    -> "<route>/"
+ *   Custom entry file      -> "<route>/<entry>"
  */
 
 export const SITE_URL = "https://isui.ren/tool/";
-export const SITE_TITLE = "isui.ren工具库";
-export const ROOT_LABEL = "工具目录";
+export const SITE_TITLE = "isui.ren-tool";
+export const ROOT_LABEL = "Tools";
 
 export const CATEGORY_LABELS = {
-  all: "全部",
-  utility: "实用",
-  dev: "开发",
-  media: "媒体",
-  math: "计算",
-  network: "网络",
-  other: "其他",
+  all: "All",
+  utility: "Utility",
+  dev: "Dev",
+  media: "Media",
+  math: "Math",
+  network: "Network",
+  other: "Other",
 };
 
-/** Normalize a site-relative URL path in the canonical URL space (no leading slash). */
-export function sitePathOf(slug, entry = "index.html") {
-  if (!slug) return "";
-  const cleanSlug = String(slug).replace(/^\/+|\/+$/g, "");
+/** Normalize a route/slug + entry into canonical sitePath (no leading slash). */
+export function sitePathOf(routeOrSlug, entry = "index.html") {
+  if (!routeOrSlug) return "";
+  const cleanRoute = String(routeOrSlug).replace(/^\/+|\/+$/g, "");
   const cleanEntry = String(entry || "index.html").replace(/^\/+/, "");
-  return cleanEntry === "index.html" ? `${cleanSlug}/` : `${cleanSlug}/${cleanEntry}`;
+  if (!cleanRoute) return "";
+  if (cleanEntry !== "index.html" && cleanRoute.endsWith(`/${cleanEntry}`)) return cleanRoute;
+  return cleanEntry === "index.html" ? `${cleanRoute}/` : `${cleanRoute}/${cleanEntry}`;
+}
+
+/** Return URL path segments for canonical sitePath (`qbank-search/` -> `["qbank-search"]`). */
+export function urlSegmentsOf(sitePath) {
+  const clean = String(sitePath || "").replace(/^\/+|\/+$/g, "");
+  if (!clean) return [];
+  const parts = clean.split("/").filter(Boolean);
+  if (parts.length > 0 && parts[parts.length - 1].endsWith(".html")) {
+    const last = parts[parts.length - 1];
+    parts[parts.length - 1] = last.slice(0, -5);
+  }
+  return parts;
 }
 
 /** Build the canonical absolute URL for any sitePath. */
@@ -81,14 +95,49 @@ export function collectActive(nodes, target) {
   return { activeIds, expandedIds };
 }
 
-/** Build the normalized flat site navigation list matching the flat `/<slug>/` URL space. */
-export function buildNavModel(tools, currentSitePath = null) {
-  const safeTools = Array.isArray(tools) ? tools : [];
-  const nodes = safeTools.map((t) => ({
-    id: `tool:${t.slug}`,
-    label: t.slug,
-    href: sitePathOf(t.slug, t.entry),
-  }));
+/**
+ * Build the normalized site navigation tree strictly matching declared `sitePath`s.
+ * Flat routes (`qbank-search/`) produce leaf items; nested routes (`工具包/自定义题库/`)
+ * automatically create page-less group nodes so label trails always equal URL segments.
+ */
+export function buildNavModel(pages, currentSitePath = null) {
+  const safePages = Array.isArray(pages) ? pages : [];
+  const nodes = [];
+  const groupMap = new Map();
+
+  for (const page of safePages) {
+    const route = page.route || page.slug;
+    const href = sitePathOf(route, page.entry || "index.html");
+    const segs = urlSegmentsOf(href);
+    const leafLabel = page.label || segs[segs.length - 1] || page.slug;
+    if (segs.length <= 1) {
+      nodes.push({
+        id: `page:${segs[0] || page.slug}`,
+        label: leafLabel,
+        href,
+      });
+      continue;
+    }
+
+    let list = nodes;
+    let prefix = "";
+    for (let i = 0; i < segs.length - 1; i++) {
+      const seg = segs[i];
+      prefix = prefix ? `${prefix}/${seg}` : seg;
+      let group = groupMap.get(prefix);
+      if (!group) {
+        group = { id: `group:${prefix}`, label: seg, children: [] };
+        groupMap.set(prefix, group);
+        list.push(group);
+      }
+      list = group.children;
+    }
+    list.push({
+      id: `page:${segs.join("/")}`,
+      label: leafLabel,
+      href,
+    });
+  }
 
   const state =
     currentSitePath !== null ? collectActive(nodes, currentSitePath) : { activeIds: [], expandedIds: [] };
@@ -171,7 +220,7 @@ export function renderNavHtml(nodes, currentSitePath, rootRel = "./") {
           `<li class="drawer-nav-group${active ? " active" : ""} ${expanded ? "expanded" : "collapsed"}" data-node-id="${escHtml(node.id)}">` +
           `<div class="nav-group-header${typeof node.href === "string" ? "" : " nav-header-clickable"}">` +
           titleHtml +
-          `<button class="nav-collapse-btn" type="button" aria-label="折叠或展开 ${escHtml(node.label)}" title="折叠/展开">` +
+          `<button class="nav-collapse-btn" type="button" aria-label="Toggle ${escHtml(node.label)}">` +
           `<svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>` +
           `</button></div>` +
           `<div class="nav-nested-wrapper"><div class="nav-nested">${renderList(node.children)}</div></div></li>`;
@@ -210,15 +259,15 @@ export function stampThemeBoot(html) {
 export function stampChromeButtons(html) {
   let out = html.replace(
     /<button id="drawer-toggle"[^>]*>☰<\/button>/,
-    '<button id="drawer-toggle" class="m3-icon-btn" type="button" aria-label="展开/收起侧边栏" title="展开/收起侧边栏"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>',
+    '<button id="drawer-toggle" class="m3-icon-btn" type="button" aria-label="Toggle sidebar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>',
   );
   out = out.replace(
     /<button id="drawer-collapse-btn"[^>]*>×<\/button>/,
-    '<button id="drawer-collapse-btn" class="m3-icon-btn drawer-collapse-btn" type="button" aria-label="收起侧边栏" title="收起侧边栏"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>',
+    '<button id="drawer-collapse-btn" class="m3-icon-btn drawer-collapse-btn" type="button" aria-label="Collapse sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>',
   );
   out = out.replace(
     /<button id="palette-toggle"[^>]*>Aa<\/button>/,
-    '<button id="palette-toggle" class="m3-icon-btn" type="button" aria-label="调色盘" title="主题与调色盘" aria-expanded="false" aria-controls="palette-popover"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></button>',
+    '<button id="palette-toggle" class="m3-icon-btn" type="button" aria-label="Theme settings" aria-expanded="false" aria-controls="palette-popover"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></button>',
   );
   return out;
 }
@@ -298,7 +347,7 @@ function renderList(nodes, target, rootRel, activeSet, expandedSet) {
       out += '<li class="drawer-nav-group' + (act ? ' active' : '') + ' ' + (exp ? 'expanded' : 'collapsed') + '" data-node-id="' + esc(n.id) + '">'
         + '<div class="nav-group-header' + (typeof n.href === "string" ? '' : ' nav-header-clickable') + '">'
         + title
-        + '<button class="nav-collapse-btn" type="button" aria-label="折叠或展开 ' + esc(n.label) + '" title="折叠/展开">'
+        + '<button class="nav-collapse-btn" type="button" aria-label="Toggle ' + esc(n.label) + '">'
         + '<svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>'
         + '</button></div>'
         + '<div class="nav-nested-wrapper"><div class="nav-nested">'
@@ -332,21 +381,18 @@ function upgradeChromeIcons(rootRel) {
   }
   var toggle = document.getElementById("drawer-toggle");
   if (toggle && !toggle.querySelector("svg")) {
-    toggle.setAttribute("aria-label", "展开/收起侧边栏");
-    toggle.setAttribute("title", "展开/收起侧边栏");
-    toggle.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>';
+    toggle.setAttribute("aria-label", "Toggle sidebar");
+    toggle.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg>';
   }
   var collapse = document.getElementById("drawer-collapse-btn");
   if (collapse && !collapse.querySelector("svg")) {
-    collapse.setAttribute("aria-label", "收起侧边栏");
-    collapse.setAttribute("title", "收起侧边栏");
-    collapse.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>';
+    collapse.setAttribute("aria-label", "Collapse sidebar");
+    collapse.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   }
   var palette = document.getElementById("palette-toggle");
   if (palette && !palette.querySelector("svg")) {
-    palette.setAttribute("aria-label", "调色盘");
-    palette.setAttribute("title", "主题与调色盘");
-    palette.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'
+    palette.setAttribute("aria-label", "Theme settings");
+    palette.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
       + '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>'
       + '<circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>'
       + '<circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>'
@@ -354,7 +400,7 @@ function upgradeChromeIcons(rootRel) {
       + '<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>';
   }
   var crumbs = document.querySelector(".top-bar-breadcrumbs");
-  if (crumbs) crumbs.setAttribute("aria-label", "当前路径");
+  if (crumbs) crumbs.setAttribute("aria-label", "Breadcrumb");
   syncToggleAllText();
 }
 
@@ -368,13 +414,13 @@ function syncToggleAllText() {
   if (toolbar && !toolbar.querySelector(".drawer-section-title")) {
     var lbl = document.createElement("span");
     lbl.className = "drawer-section-title";
-    lbl.textContent = "目录";
+    lbl.textContent = "Directory";
     toolbar.insertBefore(lbl, toolbar.firstChild);
   }
   var toggleAll = document.getElementById("toggle-all-text");
   if (!toggleAll) return;
   var hasExpanded = !!document.querySelector(".drawer-nav-group.expanded");
-  toggleAll.textContent = hasExpanded ? "全部收起" : "全部展开";
+  toggleAll.textContent = hasExpanded ? "Collapse all" : "Expand all";
 }
 
 function applyNav(nodes, rootRel) {

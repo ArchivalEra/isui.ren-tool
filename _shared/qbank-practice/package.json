@@ -1,0 +1,65 @@
+{
+  "name": "qbank-practice",
+  "version": "0.1.2",
+  "description": "Zero-runtime-dependency 0/N practice mode runtime with 4-state answer split menu, objective/subjective grading, JSONL copy/download export, optional qbank-stage integration, SPA rescan/destroy, and legacy details[data-answer] fallback.",
+  "author": "ArchivalEra",
+  "type": "module",
+  "license": "MPL-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "homepage": "https://isui.ren/tool/qbank-practice/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "keywords": [
+    "qbank",
+    "question-bank",
+    "jsonl",
+    "practice",
+    "quiz",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "_shared/qbank-practice"
+  },
+  "main": "./dist/qbank-practice.js",
+  "exports": {
+    ".": "./dist/qbank-practice.js",
+    "./dist/qbank-practice.js": "./dist/qbank-practice.js",
+    "./dist/qbank-practice.iife.js": "./dist/qbank-practice.iife.js",
+    "./dist/qbank-practice.css": "./dist/qbank-practice.css",
+    "./dist/index.html": "./dist/index.html",
+    "./dist/tool.js": "./dist/tool.js",
+    "./dist/tool.css": "./dist/tool.css",
+    "./web/fragment": "./web/fragment.html",
+    "./web/qbank-practice.css": "./web/qbank-practice.css",
+    "./web/i18n.js": "./web/i18n.js",
+    "./web/practice-core.js": "./web/practice-core.js",
+    "./web/practice-ui.js": "./web/practice-ui.js",
+    "./locales/en-US.json": "./locales/en-US.json",
+    "./locales/zh-CN.json": "./locales/zh-CN.json",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
+  },
+  "files": [
+    "dist",
+    "web",
+    "locales",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "test": "node --test test/qbank-practice.test.ts"
+  },
+  "devDependencies": {
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}

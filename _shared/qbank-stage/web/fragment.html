@@ -1,0 +1,15 @@
+<div class="shirone-tool-qstage">
+  <div class="qstage-header">
+    <h1>qbank-stage</h1>
+    <p class="qstage-subtitle" data-i18n-html="page.subtitle">
+      Zero-coupling, site-root-anchored JSONL staging area backed by <code>qbank-search</code> strict validation. Ships both a standalone manager and embeddable assets (<code>./qbank-stage.js</code>, <code>./qbank-stage.iife.js</code>, <code>./qbank-stage.css</code>).
+    </p>
+  </div>
+
+  <div id="qbank-stage-inline"></div>
+
+  <aside class="qstage-note">
+    <strong data-i18n="page.boundaryLabel">Storage boundary:</strong>
+    <span data-i18n="page.boundaryBody">localStorage is shared only within the same origin (scheme, host, port). Multiple sites on one origin are isolated by qbank-staging:v1:&lt;siteRoot&gt; and stay synced across tabs via storage events. Cross-subdomain origins (e.g. isui.ren vs tool.isui.ren) do not share storage; use Copy all JSONL, Download .jsonl, or Copy &amp; open qbank-editor.</span>
+  </aside>
+</div>

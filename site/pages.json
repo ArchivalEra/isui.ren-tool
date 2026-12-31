@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "lang": "en-US",
+  "siteUrl": "https://isui.ren/tool/",
+  "siteTitle": "isui.ren-tool",
+  "assets": [
+    {
+      "from": "_shared/shirone-reader",
+      "to": "assets/shirone-reader",
+      "files": [
+        "src/shirone-reader.css",
+        "src/shirone-reader.js",
+        "LICENSE"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "route": "qbank-editor/",
+      "label": "qbank-editor",
+      "source": "_shared/qbank-editor",
+      "publishDir": "dist",
+      "entry": "index.html",
+      "summary": "Zero-backend JSONL question-bank editor with visual/source switching, WebP/SVG image slots, visual table editor, LaTeX matrix generator, live KaTeX preview, and validateJsonlRecord validation.",
+      "category": "utility",
+      "status": "ready",
+      "featured": true,
+      "updated": "2026-12-31",
+      "tags": ["jsonl", "editor", "katex", "webp", "table"],
+      "keywords": ["qbank", "editor", "jsonl", "latex", "image", "table", "webp"],
+      "build": ["pnpm", "build"],
+      "test": ["pnpm", "test"]
+    },
+    {
+      "route": "qbank-search/",
+      "label": "qbank-search",
+      "source": "_shared/qbank-search",
+      "publishDir": "dist",
+      "entry": "index.html",
+      "summary": "Strict UTF-8 JSONL (.jsonl / .jsonl.txt) question-bank search with ?src= loading, drag-and-drop import, offline KaTeX math, image lightbox, Markdown tables, answer sheet, and Anki TSV export.",
+      "category": "utility",
+      "status": "ready",
+      "featured": true,
+      "updated": "2026-12-31",
+      "tags": ["jsonl", "katex", "anki", "offline"],
+      "keywords": ["qbank", "search", "latex", "quiz", "anki"],
+      "build": ["pnpm", "build"],
+      "test": ["pnpm", "test"],
+      "upstream": {
+        "repo": "ArchivalEra/S26-1_202609",
+        "note": "Normalized qbank-search TS core with S26 rich-text renderer, math, lightbox, and Anki export."
+      }
+    },
+    {
+      "route": "qbank-practice/",
+      "label": "qbank-practice",
+      "source": "_shared/qbank-practice",
+      "publishDir": "dist",
+      "entry": "index.html",
+      "summary": "Zero-runtime-dependency 0/N practice runtime with 4-state answer split menu, objective/subjective grading, JSONL export, optional qbank-stage integration, SPA rescan/destroy, and legacy details[data-answer] fallback.",
+      "category": "utility",
+      "status": "ready",
+      "featured": false,
+      "updated": "2026-12-31",
+      "tags": ["jsonl", "practice", "quiz", "offline"],
+      "keywords": ["qbank", "practice", "progress", "jsonl"],
+      "build": ["pnpm", "build"],
+      "test": ["pnpm", "test"]
+    },
+    {
+      "route": "qbank-stage/",
+      "label": "qbank-stage",
+      "source": "_shared/qbank-stage",
+      "publishDir": "dist",
+      "entry": "index.html",
+      "summary": "Zero-coupling, site-root-anchored JSONL staging area (standalone page + embeddable JS/CSS) backed by qbank-search validateJsonlRecord checks, deduplication, and cross-tab storage sync.",
+      "category": "utility",
+      "status": "ready",
+      "featured": false,
+      "updated": "2026-12-31",
+      "tags": ["jsonl", "staging", "local-storage", "offline"],
+      "keywords": ["qbank", "staging", "jsonl", "local-storage"],
+      "build": ["pnpm", "build"],
+      "test": ["pnpm", "test"]
+    }
+  ]
+}

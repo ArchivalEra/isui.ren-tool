@@ -1,0 +1,53 @@
+# Dedicated path-scoped CI for shirone-reader (MIT framework package under _shared/).
+name: shirone-reader-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "_shared/shirone-reader/**"
+      - ".github/workflows/shirone-reader-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "_shared/shirone-reader/**"
+      - ".github/workflows/shirone-reader-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Test and verify MIT tarball boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --dir _shared/shirone-reader test
+          python3 -c "
+          import json, os, subprocess
+          cwd = '_shared/shirone-reader'
+          data = json.loads(subprocess.check_output(['pnpm', '--dir', cwd, 'pack', '--dry-run', '--json'], text=True))
+          paths = {f['path'] for f in data['files']}
+          bad = sorted(p for p in paths if p not in {'LICENSE', 'README.md', 'package.json'} and not p.startswith(('src/', 'locales/')))
+          assert not bad, f'MIT tarball leaked: {bad}'
+          pkg = json.load(open(os.path.join(cwd, 'package.json'), encoding='utf-8'))
+          targets = {v.removeprefix('./') for v in pkg['exports'].values()}
+          missing = sorted(targets - paths)
+          assert not missing, f'missing exports in tarball: {missing}'
+          print(f'OK: {len(paths)} MIT files, {len(targets)} exports packed')
+          "

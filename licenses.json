@@ -19,7 +19,7 @@
     },
     "shirone_reader": {
       "name": "shirone-reader 阅读壳层与主题",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "license": "MIT",
       "licenseUrl": "https://opensource.org/license/mit",
       "localLicense": "assets/shirone-reader/LICENSE",

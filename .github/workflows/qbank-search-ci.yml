@@ -5,12 +5,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "tools/qbank-search/**"
+      - "_shared/qbank-search/**"
       - ".github/workflows/qbank-search-ci.yml"
   pull_request:
     branches: [main]
     paths:
-      - "tools/qbank-search/**"
+      - "_shared/qbank-search/**"
       - ".github/workflows/qbank-search-ci.yml"
   workflow_dispatch:
 
@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm --dir tools/qbank-search install --frozen-lockfile
-          pnpm --dir tools/qbank-search build
-          pnpm --dir tools/qbank-search test
-          pnpm --dir tools/qbank-search pack --dry-run
+          pnpm --dir _shared/qbank-search install --frozen-lockfile
+          pnpm --dir _shared/qbank-search build
+          pnpm --dir _shared/qbank-search test
+          pnpm --dir _shared/qbank-search pack --dry-run

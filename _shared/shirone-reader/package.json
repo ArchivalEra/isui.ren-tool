@@ -1,0 +1,46 @@
+{
+  "name": "shirone-reader",
+  "version": "0.2.1",
+  "description": "Framework-agnostic, zero-dependency Material 3 Expressive reader CSS + JS with built-in i18n and configurable stale-page detection.",
+  "author": "ArchivalEra",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "sideEffects": [
+    "*.css",
+    "./src/shirone-reader.js"
+  ],
+  "exports": {
+    "./css": "./src/shirone-reader.css",
+    "./math.css": "./src/math.css",
+    "./glossary.css": "./src/glossary.css",
+    "./js": "./src/shirone-reader.js",
+    "./shell": "./src/shell.mjs",
+    "./i18n": "./src/i18n.mjs",
+    "./locales/en-US.json": "./locales/en-US.json",
+    "./locales/zh-CN.json": "./locales/zh-CN.json",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
+  },
+  "files": [
+    "src",
+    "locales",
+    "LICENSE",
+    "README.md"
+  ],
+  "homepage": "https://isui.ren/tool/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "_shared/shirone-reader"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

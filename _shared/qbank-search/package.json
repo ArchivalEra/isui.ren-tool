@@ -1,0 +1,91 @@
+{
+  "name": "qbank-search",
+  "version": "0.3.5",
+  "description": "Zero-runtime-dependency strict JSONL (.jsonl / .jsonl.txt / UTF-8 JSONL .txt) question-bank parser, search engine, CLI, shared rich-text/KaTeX renderer, answer sheet, and stateless host hooks.",
+  "author": "ArchivalEra",
+  "type": "module",
+  "license": "MPL-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "homepage": "https://isui.ren/tool/qbank-search/",
+  "bugs": {
+    "url": "https://github.com/ArchivalEra/isui.ren-tool/issues"
+  },
+  "keywords": [
+    "qbank",
+    "question-bank",
+    "jsonl",
+    "search",
+    "cli",
+    "katex",
+    "anki",
+    "offline",
+    "quiz"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArchivalEra/isui.ren-tool.git",
+    "directory": "_shared/qbank-search"
+  },
+  "main": "./dist-node/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist-node/index.js"
+    },
+    "./normalize": {
+      "types": "./src/normalize.ts",
+      "import": "./dist-node/normalize.js"
+    },
+    "./parser": {
+      "types": "./src/parser.ts",
+      "import": "./dist-node/parser.js"
+    },
+    "./search": {
+      "types": "./src/search.ts",
+      "import": "./dist-node/search.js"
+    },
+    "./format": {
+      "types": "./src/format.ts",
+      "import": "./dist-node/format.js"
+    },
+    "./web/fragment": "./web/fragment.html",
+    "./web/tool.css": "./web/tool.css",
+    "./web/i18n.js": "./web/i18n.js",
+    "./web/rich.js": "./web/rich.js",
+    "./web/app.js": "./web/app.js",
+    "./locales/en-US.json": "./locales/en-US.json",
+    "./locales/zh-CN.json": "./locales/zh-CN.json",
+    "./dist/index.html": "./dist/index.html",
+    "./dist/tool.js": "./dist/tool.js",
+    "./dist/tool.css": "./dist/tool.css",
+    "./package.json": "./package.json",
+    "./LICENSE": "./LICENSE"
+  },
+  "bin": {
+    "qbank-search": "dist-node/qbank-search.js"
+  },
+  "files": [
+    "src",
+    "dist-node",
+    "dist",
+    "web",
+    "locales",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "test": "node --test test/qbank-search.test.ts"
+  },
+  "devDependencies": {
+    "katex": "^0.16.22",
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+  }
+}

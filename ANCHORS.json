@@ -2,11 +2,11 @@
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
   "knobs_sha256": "601c31cbdbf3be9254d1fc12f3810960ed2100b351b82919bb1d1f88c6c2b3de",
   "local_scripts": {
-    "reflect-local/check_doc_paths.py": "c5f9354496e51d2f35fd165d6597266cee13ab5576413119a38f790f0e165ba6",
-    "reflect-local/check_license.py": "32d57efe750eee657a184fbf8178a155c8fd6d5f82260a3ab4a72b3f6e0a9b2a",
+    "reflect-local/check_doc_paths.py": "070f4e8058f3f5c447376cefb2043f326e5f03716145dd3420a1b33179a697b7",
+    "reflect-local/check_license.py": "6ebbfe10715908753cc1d245adc410c8d71703bdd5a006bf5ddd6db4b6acc0b0",
     "reflect-local/check_links.py": "59142df55d77c8b69b77c1f4111889b05960be225703257a0c38cc2de6e52fa1",
-    "reflect-local/check_site_contract.py": "43d5f1ec31a87e3fe681a2662b01958a785a7f6c676efb35f11167c89eb53416",
-    "reflect-local/check_whitelist.py": "fb5898176a3b46f7b2bd47d014d5c9d82f0eba1e008b157b9e0b499fc6cd6c60",
+    "reflect-local/check_site_contract.py": "7d129ee83cbe8d6a73f4220bf6dcb702fd107539b36922360a8f8bb98c7f836a",
+    "reflect-local/check_whitelist.py": "8c956bc5050403c528e6efa5467239986fef8d0c0f3d058b3932bb0068f8d91b",
     "reflect-local/hook.py": "4d32a1c412dcea2fcecd328cf89753d8fed43025118dd377678370296424ecf3",
     "reflect-local/static-contract/check-license-l2.py": "c9e3b4fb081c1cf3148d270156f48eac120d51a18680c8f55d8db95899feb1c4",
     "reflect-local/static-contract/check-ort.py": "52c4dbf5cf97b3167b3b6bf87f81f37747f0787476964b6a0478352362d2ed97"
@@ -16,7 +16,8 @@
     "secrets.json": "aa87ec487db4c84549430f36c899a4a7fe3fc9e47d58a8858be5c746cd2d6186"
   },
   "questions": {
-    "questions/01-example.md": "503052d761597bcf6bd8adab1c18fc97d0859b1c7373463d43e2b3149e46a72e"
+    "questions/01-example.md": "503052d761597bcf6bd8adab1c18fc97d0859b1c7373463d43e2b3149e46a72e",
+    "questions/02-external-agent-bridge.md": "97642af9c68f511528b63c072a09a12ee25ddadc74fdfbcd98d75c0daefdaa22"
   },
   "repo": "ArchivalEra/isui.ren-tool",
   "revoked_ids": [],

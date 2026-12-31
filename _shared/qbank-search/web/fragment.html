@@ -1,0 +1,140 @@
+<div class="shirone-tool-qsearch" data-bank-mode="custom">
+  <a href="#results-heading" class="skip-link visually-hidden" data-i18n="ui.skipToResults">Skip to results</a>
+
+  <div class="page-header">
+    <div>
+      <h1 id="bank-title" data-i18n="bank.customName">qbank-search</h1>
+      <p class="subtitle" id="bank-subtitle" data-i18n="ui.initialSubtitle">No bank loaded · Import or drop a UTF-8 JSONL (.jsonl / .jsonl.txt) file</p>
+    </div>
+    <div class="bank-actions">
+      <label class="builtin-select-wrap" for="builtin-bank-select" hidden>
+        <span class="visually-hidden" data-i18n="ui.selectBuiltinLabel">Select built-in bank</span>
+        <select id="builtin-bank-select" name="builtin-bank" class="scope-select builtin-select" aria-label="Select built-in bank" data-i18n-aria-label="ui.selectBuiltinLabel">
+          <option value="" data-i18n="bank.selectBuiltin">Select built-in bank…</option>
+        </select>
+      </label>
+      <input id="file-input" type="file" accept=".jsonl,.txt,application/x-ndjson,text/plain" hidden />
+      <button type="button" class="btn" id="download-bank-btn" hidden data-i18n="ui.downloadBank">Download bank (.jsonl)</button>
+      <button type="button" class="btn" id="export-anki-btn" hidden data-i18n="ui.exportAnki">Export Anki (.txt)</button>
+      <button type="button" class="btn" id="catalog-btn" hidden data-i18n="ui.catalogBtn">Catalog</button>
+      <button type="button" class="btn" id="import-btn" data-i18n="ui.importBtn">Import (.jsonl / .jsonl.txt)</button>
+      <button type="button" class="btn" id="reset-btn" hidden data-i18n="ui.resetBtn">Clear bank</button>
+    </div>
+  </div>
+
+  <section class="panel" aria-label="Question search controls" data-i18n-aria-label="ui.searchControlsAria">
+    <search>
+      <form id="search-form">
+        <div class="search-row">
+          <div class="search-box">
+            <label for="query" class="visually-hidden" data-i18n="ui.queryLabel">Search questions</label>
+            <input
+              id="query"
+              class="search-input"
+              type="search"
+              aria-describedby="search-hint"
+              placeholder="Search by ID, keyword, or space-separated terms"
+              data-i18n-placeholder="ui.queryPlaceholder"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              enterkeyhint="search"
+              spellcheck="false"
+            />
+            <button type="button" class="clear-btn" id="clear-btn" hidden data-i18n="ui.clearBtn">Clear</button>
+          </div>
+          <label class="scope-wrap" for="mode">
+            <span class="visually-hidden" data-i18n="ui.scopeLabel">Search scope</span>
+            <select id="mode" class="scope-select">
+              <option value="all" data-i18n="ui.scopeAll">All fields</option>
+              <option value="question" data-i18n="ui.scopeQuestion">Question only</option>
+              <option value="answer" data-i18n="ui.scopeAnswer">Answer only</option>
+            </select>
+          </label>
+        </div>
+        <div class="controls">
+          <div class="chips" id="type-chips" role="group" aria-label="Filter by type" data-i18n-aria-label="ui.typeChipsAria"></div>
+          <div class="chips display-chips" id="display-chips" role="group" aria-label="Display toggles" data-i18n-aria-label="ui.displayChipsAria"></div>
+          <p class="hint" id="search-hint">
+            <span data-i18n="ui.hintShortcutsPrefix">Shortcuts: </span><span class="kbd">/</span><span data-i18n="ui.hintSearch"> search · </span><span class="kbd">Esc</span><span data-i18n="ui.hintClear"> clear</span><span id="site-search-hint" hidden><span data-i18n="ui.hintSiteSep"> · </span><span class="kbd">Ctrl/⌘+K</span><span data-i18n="ui.hintSiteSearch"> site search</span></span><span data-i18n="ui.hintDrop"> · Drop UTF-8 JSONL (.jsonl / .jsonl.txt)</span><span id="src-param-hint" data-i18n="ui.hintSrcParam"> or open with ?src=</span>
+          </p>
+        </div>
+      </form>
+      <form id="url-load-form" class="url-load-form" aria-label="Load bank from URL" data-i18n-aria-label="ui.urlFormAria">
+        <label for="bank-url-input" class="visually-hidden" data-i18n="ui.urlInputLabel">Remote UTF-8 JSONL (.jsonl or .txt) URL</label>
+        <input
+          id="bank-url-input"
+          class="url-load-input"
+          type="url"
+          placeholder="Paste UTF-8 JSONL URL (.jsonl / .jsonl.txt, or open via ?src=<url>)"
+          data-i18n-placeholder="ui.urlInputPlaceholder"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="btn btn-sm" data-i18n="ui.urlLoadBtn">Load URL</button>
+      </form>
+    </search>
+  </section>
+
+  <details class="spec-card" id="jsonl-spec" open>
+    <summary class="spec-summary" data-i18n="ui.specSummary">JSONL format spec &amp; examples (UTF-8, one item per line, local-only parsing)</summary>
+    <div class="spec-body">
+      <p class="spec-lead" data-i18n-html="ui.specLeadHtml">Uses standard <code>.jsonl</code> (JSON Lines): one JSON object per line, no outer array, unknown keys rejected. <code>.txt</code> / <code>.jsonl.txt</code> only carry UTF-8 JSONL text — free-form prose banks are not parsed. Supports <code>LaTeX</code> math (offline KaTeX), images (<code>![alt](src)</code> via relative paths, HTTPS, <code>data:image/webp</code>, or <code>data:image/svg+xml</code>), Markdown tables, and code blocks.</p>
+      <div class="spec-table-wrap">
+        <table class="spec-table">
+          <thead>
+            <tr><th scope="col" data-i18n="ui.specColField">Field</th><th scope="col" data-i18n="ui.specColRequired">Required</th><th scope="col" data-i18n="ui.specColType">Type / constraint</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>id</code></td><td data-i18n="ui.specReqYes">Yes</td><td data-i18n-html="ui.specIdDescHtml">Stable unique string (<code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>)</td></tr>
+            <tr><td><code>type</code></td><td data-i18n="ui.specReqYes">Yes</td><td><code>"single"</code> | <code>"multi"</code> | <code>"boolean"</code> | <code>"fill"</code> | <code>"short"</code> | <code>"calc"</code></td></tr>
+            <tr><td><code>question</code></td><td data-i18n="ui.specReqYes">Yes</td><td data-i18n-html="ui.specQuestionDescHtml">Non-empty string (supports <code>$...$</code>, <code>$$...$$</code>, <code>![alt](src)</code>, tables, code fences)</td></tr>
+            <tr><td><code>choices</code></td><td data-i18n="ui.specReqObjective">Objective</td><td data-i18n-html="ui.specChoicesDescHtml">String array (2+ items); <code>boolean</code> uses <code>["正确","错误"]</code>; subjective may omit or pass <code>[]</code></td></tr>
+            <tr><td><code>answer</code></td><td data-i18n="ui.specReqYes">Yes</td><td data-i18n-html="ui.specAnswerDescHtml">0-based ascending integer array for objective; non-empty string for <code>fill</code> / <code>short</code> / <code>calc</code></td></tr>
+            <tr><td><code>category</code></td><td data-i18n="ui.specReqYes">Yes</td><td data-i18n-html="ui.specCategoryDescHtml">Category string (may be empty <code>""</code>)</td></tr>
+            <tr><td><code>hints</code> / <code>explanation</code> / <code>review</code></td><td data-i18n="ui.specReqNo">No</td><td data-i18n="ui.specHintsDesc">Optional extensions (collapsed by default): hint string array, full solution, review note</td></tr>
+            <tr><td><code>source</code> / <code>tags</code></td><td data-i18n="ui.specReqNo">No</td><td data-i18n="ui.specSourceDesc">Optional extensions: provenance string and tag array</td></tr>
+            <tr><td><code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td data-i18n="ui.specReqNo">No</td><td data-i18n-html="ui.specExtDescHtml">Optional extensions: duplicate count, exam-only flag, alternate answers (<code>number[][]</code> or <code>string[]</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"For which value of $t$ is the matrix $$A=\\begin{pmatrix}1&amp;4&amp;0\\\\0&amp;2&amp;4\\\\0&amp;t&amp;3\\end{pmatrix}$$ invertible?","choices":["$t \\neq 1.5$","$t = 1.5$","$t \\neq 2$","$t = 2$"],"answer":[0],"category":"Linear Algebra","tags":["matrix","determinant"],"source":"demo/matrix","hints":["A square matrix is invertible iff $\\det A \\neq 0$. Expand along column 1."],"explanation":"Expanding along column 1 gives $\\det A = 1\\cdot(2\\times 3 - 4t) = 6 - 4t \\neq 0 \\implies t \\neq 1.5$.","review":"Expand along the row or column with the most zeros."}
+{"id":"demo-0002","type":"multi","question":"Which matrix identities always hold?","choices":["$(AB)^{\\mathrm{T}}=B^{\\mathrm{T}}A^{\\mathrm{T}}$","$AB=BA$","$R(A)=R(A^{\\mathrm{T}})$","$(AB)^{-1}=A^{-1}B^{-1}$"],"answer":[0,2],"category":"Linear Algebra","tags":["matrix","transpose"],"hints":["Both transpose and inverse reverse multiplication order."],"explanation":"$(AB)^{\\mathrm{T}}=B^{\\mathrm{T}}A^{\\mathrm{T}}$ and $R(A)=R(A^{\\mathrm{T}})$ hold generally; multiplication is not commutative and $(AB)^{-1}=B^{-1}A^{-1}$."}
+{"id":"demo-0003","type":"boolean","question":"Earth is the closest planet to the Sun in the Solar System.","choices":["正确","错误"],"answer":[1],"category":"General","explanation":"Mercury is the closest planet to the Sun."}
+{"id":"demo-0004","type":"fill","question":"Evaluate the determinant $\\begin{vmatrix}1&amp;2\\\\3&amp;4\\end{vmatrix}=$ ____.","choices":[],"answer":"$-2$","altAnswers":["-2"],"category":"Linear Algebra","tags":["determinant"],"hints":["Main diagonal product minus anti-diagonal product."],"explanation":"$1\\times 4 - 2\\times 3 = -2$."}
+{"id":"demo-0005","type":"short","question":"Contrast mutually exclusive events with independent events.","choices":[],"answer":"Mutually exclusive means empty intersection ($AB=\\varnothing$); independent means $P(AB)=P(A)P(B)$.","category":"Probability","tags":["probability"],"explanation":"Two positive-probability mutually exclusive events satisfy $P(AB)=0\\neq P(A)P(B)$."}
+{"id":"demo-0006","type":"calc","question":"In the series DC circuit shown, $U_S = 12\\,\\text{V}$, $R_1 = 2\\,\\Omega$, $R_2 = 4\\,\\Omega$. Find the loop current $I$.\n![Series circuit: US=12V with R1=2Ω and R2=4Ω](data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20120%22%20width%3D%22320%22%20height%3D%22120%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22320%22%20height%3D%22120%22%20fill%3D%22%23ffffff%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23111827%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M50%2040%20V25%20H120%20M180%2025%20H270%20V40%20M270%2080%20V95%20H50%20V80%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2260%22%20r%3D%2220%22%2F%3E%3Crect%20x%3D%22120%22%20y%3D%2215%22%20width%3D%2260%22%20height%3D%2220%22%2F%3E%3Crect%20x%3D%22260%22%20y%3D%2240%22%20width%3D%2220%22%20height%3D%2240%22%2F%3E%3C%2Fg%3E%3Cg%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23111827%22%3E%3Ctext%20x%3D%2246%22%20y%3D%2256%22%3E%2B%3C%2Ftext%3E%3Ctext%20x%3D%2247%22%20y%3D%2274%22%3E%E2%88%92%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2264%22%3E12V%3C%2Ftext%3E%3Ctext%20x%3D%22133%22%20y%3D%2252%22%3ER1=2%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22208%22%20y%3D%2264%22%3ER2=4%CE%A9%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E)","choices":[],"answer":"$2\\,\\text{A}$","category":"Circuits","tags":["KVL","Ohm's law"],"source":"demo/circuit","hints":["Sum the series resistances first: $R=R_1+R_2$."],"explanation":"Total resistance $R = 2 + 4 = 6\\,\\Omega$. By Ohm's law, $$I = \\frac{U_S}{R_1 + R_2} = \\frac{12}{6} = 2\\,\\text{A}.$$","review":"Current is equal everywhere in a series loop."}</code></pre>
+      <div class="spec-actions">
+        <button type="button" class="btn btn-sm" id="copy-example-btn" data-i18n="ui.copyExampleBtn">Copy example JSONL</button>
+        <button type="button" class="btn btn-sm" id="download-example-btn" data-i18n="ui.downloadExampleBtn">Download example (.jsonl)</button>
+      </div>
+    </div>
+  </details>
+
+  <h2 id="results-heading" class="visually-hidden" tabindex="-1" data-i18n="ui.resultsHeading">Search results</h2>
+  <div class="status-bar">
+    <span id="status-bar"></span>
+    <span id="live-region" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
+  </div>
+  <div class="results" id="results"></div>
+  <div class="load-more" id="load-more">
+    <button type="button" class="btn" id="load-more-btn" hidden data-i18n="ui.showMoreBtn">Show more</button>
+  </div>
+
+  <section class="answer-sheet" id="answer-sheet" aria-labelledby="answer-sheet-title" hidden></section>
+
+  <dialog class="qbank-lightbox" id="fig-lightbox" closedby="any" aria-labelledby="fig-lightbox-caption">
+    <form method="dialog" class="qbank-lightbox-bar">
+      <span class="qbank-lightbox-caption" id="fig-lightbox-caption"></span>
+      <button type="submit" class="btn btn-sm" id="fig-lightbox-close" data-i18n="ui.lightboxClose">Close</button>
+    </form>
+    <div class="qbank-lightbox-body">
+      <img id="fig-lightbox-img" alt="" />
+    </div>
+  </dialog>
+
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+    <div class="drop-box" data-i18n="ui.dropOverlay">Drop to load UTF-8 JSONL bank locally (.jsonl / .jsonl.txt)</div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>

@@ -15,8 +15,5 @@
     "test": "node scripts/test.mjs",
     "dev": "node scripts/build.mjs --out-dir dist && python3 -m http.server 8765 -d dist",
     "gates": "python3 zreflect/harness.py --run-all"
-  },
-  "dependencies": {
-    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
   }
 }

@@ -1,0 +1,80 @@
+<div class="shirone-tool-qpractice-demo">
+  <div class="qp-demo-head">
+    <h1>qbank-practice</h1>
+    <p class="qp-demo-sub" data-i18n-html="demo.subtitle">
+      Zero-runtime-dependency <code>0/N Practice ▾</code> header split button and grading runtime (no built-in staging; optional <code>qbank-stage</code> integration).
+    </p>
+  </div>
+
+  <div class="qp-demo-bar">
+    <span data-i18n="demo.barLabel">Header split button preview:</span>
+    <div id="qp-demo-header-mount"></div>
+  </div>
+
+  <article class="qcard" data-qid="demo-single">
+    <script type="application/json" class="qbank-record">{"id":"demo-single","type":"single","question":"Which of the following is a prime number?","choices":["4","6","7","9"],"answer":[2],"category":"Demo"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">Single</span>
+      <span class="qchip">demo-single</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn" data-i18n="demo.copyLine">Copy line JSONL</button>
+    </div>
+    <p>Which of the following is a prime number?</p>
+    <ul class="qcard-opts">
+      <li>A. 4</li>
+      <li>B. 6</li>
+      <li>C. 7</li>
+      <li>D. 9</li>
+    </ul>
+    <details data-answer>
+      <summary data-i18n="demo.showAnswer">Show answer &amp; explanation</summary>
+      <p>Answer: <strong>C. 7</strong> (divisible only by 1 and 7).</p>
+    </details>
+  </article>
+
+  <article class="qcard" data-qid="demo-multi">
+    <script type="application/json" class="qbank-record">{"id":"demo-multi","type":"multi","question":"Which HTTP methods are idempotent?","choices":["GET","POST","PUT","DELETE"],"answer":[0,2,3],"category":"Demo"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">Multi</span>
+      <span class="qchip">demo-multi</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn" data-i18n="demo.copyLine">Copy line JSONL</button>
+    </div>
+    <p>Which HTTP methods are idempotent?</p>
+    <ul class="qcard-opts">
+      <li>A. GET</li>
+      <li>B. POST</li>
+      <li>C. PUT</li>
+      <li>D. DELETE</li>
+    </ul>
+    <div class="q-practice-bar">
+      <button type="button" class="q-mini-btn q-mini-btn-primary" data-submit-multi data-i18n="card.submitMulti">Submit selection</button>
+    </div>
+    <details data-answer>
+      <summary data-i18n="demo.showAnswer">Show answer &amp; explanation</summary>
+      <p>Answer: <strong>A, C, D</strong> (POST is generally not idempotent).</p>
+    </details>
+  </article>
+
+  <article class="qcard" data-qid="demo-calc">
+    <script type="application/json" class="qbank-record">{"id":"demo-calc","type":"calc","question":"Compute 1 + 2 + ... + 100.","choices":[],"answer":"5050","category":"Demo"}</script>
+    <div class="qcard-head">
+      <span class="qchip qchip-accent">Calc</span>
+      <span class="qchip">demo-calc</span>
+      <span class="qchip" data-status-badge hidden></span>
+      <span class="qcard-head-spacer"></span>
+      <button type="button" class="q-copy-btn" data-i18n="demo.copyLine">Copy line JSONL</button>
+    </div>
+    <p>Compute 1 + 2 + … + 100.</p>
+    <div class="q-practice-bar">
+      <button type="button" class="q-mini-btn q-mini-btn-ok" data-self-grade="correct" data-i18n="card.selfCorrect">✓ Correct</button>
+      <button type="button" class="q-mini-btn q-mini-btn-err" data-self-grade="wrong" data-i18n="card.selfWrong">✗ Review</button>
+    </div>
+    <details data-answer>
+      <summary data-i18n="demo.showAnswer">Show answer &amp; explanation</summary>
+      <p>Answer: <strong>5050</strong> (100 × 101 / 2).</p>
+    </details>
+  </article>
+</div>

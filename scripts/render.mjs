@@ -4,7 +4,7 @@
  * Zero cross-site navigation; zero external runtime requests.
  */
 
-import { escapeHtml, renderToolShell } from "shirone-reader/shell";
+import { escapeHtml, renderToolShell } from "../_shared/shirone-reader/src/shell.mjs";
 import {
   CATEGORY_LABELS,
   SITE_TITLE,
@@ -71,7 +71,7 @@ function renderCodeBlock(lang, lines) {
   const code = escapeHtml(lines.join("\n"));
   const cls = lang ? ` class="language-${escapeHtml(lang)}"` : "";
   const label = lang ? `<span class="code-lang">${escapeHtml(lang)}</span>` : "";
-  return `<div class="code-fence-wrapper"><div class="code-fence-header">${label}<button class="copy-btn" type="button">复制</button></div><pre><code${cls}>${code}</code></pre></div>`;
+  return `<div class="code-fence-wrapper"><div class="code-fence-header">${label}<button class="copy-btn" type="button">Copy</button></div><pre><code${cls}>${code}</code></pre></div>`;
 }
 
 /** Minimal zero-dependency Markdown renderer (headings, quotes, nested lists, fenced code, inline). */
@@ -197,12 +197,12 @@ function renderFooter({ includeManifest = true } = {}) {
     : "";
   return `<p class="site-footer__legal">
       Site: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0-only</a> ·
-      各工具遵循各自 LICENSE ·
+      Per-package licenses apply ·
       <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Corresponding Source</a> ·
       shirone-reader (MIT)${manifestPart}
     </p>
     <p class="site-footer__disclaimer">
-      全部工具均为纯本地静态运行，导入文件不会离开浏览器。
+      All tools run locally in your browser; imported files are never uploaded.
     </p>`;
 }
 
@@ -213,7 +213,7 @@ function stampUnifiedChrome(html, { rootRel, breadcrumbsHtml, hasGroups = false 
   });
   out = out.replace(
     /<nav class="top-bar-breadcrumbs"[^>]*>[\s\S]*?<\/nav>/i,
-    `<nav class="top-bar-breadcrumbs" aria-label="当前路径">${breadcrumbsHtml}</nav>`,
+    `<nav class="top-bar-breadcrumbs" aria-label="Breadcrumb">${breadcrumbsHtml}</nav>`,
   );
   if (!hasGroups) {
     out = out.replace(
@@ -236,20 +236,22 @@ export function renderToolPage({ tools, generatedAt, readme = "" }) {
     ? renderMarkdown(readme)
     : tools.length > 0
       ? `<h1>${escapeHtml(SITE_TITLE)}</h1>\n<ul>${tools
-          .map(
-            (t) =>
-              `<li><a href="./${escapeHtml(sitePathOf(t.slug, t.entry))}">${escapeHtml(t.slug)}</a> — ${escapeHtml(t.summary)}</li>`,
-          )
+          .map((t) => {
+            const href = sitePathOf(t.route || t.slug, t.entry);
+            const label = t.label || t.slug;
+            return `<li><a href="./${escapeHtml(href)}">${escapeHtml(label)}</a> — ${escapeHtml(t.summary)}</li>`;
+          })
           .join("\n")}</ul>`
       : `<section class="hub-empty-panel">
-        <h2>工具目录为空</h2>
-        <p>在仓库 <code>tools/&lt;slug&gt;/</code> 下添加 <code>tool.json</code> 与入口文件，推送 <code>main</code> 后自动发布。</p>
+        <h1>${escapeHtml(SITE_TITLE)}</h1>
+        <h2>No pages listed</h2>
+        <p>Keep packages under <code>_shared/&lt;pkg&gt;/</code> and register served routes in <code>site/pages.json</code>.</p>
       </section>`;
 
   const rawHtml = renderToolShell({
-    lang: "zh-CN",
+    lang: "en-US",
     title: SITE_TITLE,
-    description: "They always work. 自托管静态工具集合。",
+    description: "Self-hosted static browser tools. Files stay local in the browser.",
     siteTitle: SITE_TITLE,
     siteHomeHref: rootRel,
     staleCheck: false,
@@ -289,7 +291,7 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
   const navNodes = [];
 
   const rawHtml = renderToolShell({
-    lang: "zh-CN",
+    lang: "en-US",
     title: `404 · ${SITE_TITLE}`,
     siteTitle: SITE_TITLE,
     siteHomeHref: SITE_URL,
@@ -304,9 +306,9 @@ export function renderNotFoundPage({ css = "", faviconDataUri = "" } = {}) {
     headHtml: headParts.join("\n  "),
     contentHtml: `<div class="tool-hub">
       <section class="hub-empty-panel">
-        <h1>404 · 没有找到这个工具页面</h1>
-        <p style="margin-bottom:14px">路径可能已变更，或对应工具尚未发布。</p>
-        <a class="hub-btn" href="${SITE_URL}">← 返回 /tool/</a>
+        <h1>404 · Page not found</h1>
+        <p style="margin-bottom:14px">This path may have moved or the page is not published yet.</p>
+        <a class="hub-btn" href="${SITE_URL}">← Back to /tool/</a>
       </section>
     </div>`,
     footerHtml: renderFooter({ includeManifest: false }),

@@ -37,16 +37,16 @@ jobs:
           node-version: 26
           check-latest: true
 
-      - name: Verify tag matches tools/qbank-practice/package.json version
+      - name: Verify tag matches _shared/qbank-practice/package.json version
         id: meta
         shell: bash
         run: |
           set -euo pipefail
-          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-practice/package.json','utf8')).version")"
-          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('tools/qbank-practice/package.json','utf8')).name")"
+          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('_shared/qbank-practice/package.json','utf8')).version")"
+          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('_shared/qbank-practice/package.json','utf8')).name")"
           tag_ver="${GITHUB_REF_NAME#qbank-practice-v}"
           if [ "$tag_ver" != "$pkg_ver" ]; then
-            echo "FAIL: tag ${GITHUB_REF_NAME} does not match tools/qbank-practice/package.json version ${pkg_ver}" >&2
+            echo "FAIL: tag ${GITHUB_REF_NAME} does not match _shared/qbank-practice/package.json version ${pkg_ver}" >&2
             exit 1
           fi
           slug_name="${pkg_name#@}"
@@ -68,11 +68,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm --dir tools/qbank-practice install --frozen-lockfile
-          pnpm --dir tools/qbank-practice build
-          pnpm --dir tools/qbank-practice test
+          pnpm --dir _shared/qbank-practice install --frozen-lockfile
+          pnpm --dir _shared/qbank-practice build
+          pnpm --dir _shared/qbank-practice test
           mkdir -p dist-pkg
-          pnpm --dir tools/qbank-practice pack --pack-destination ../../dist-pkg
+          pnpm --dir _shared/qbank-practice pack --pack-destination ../../dist-pkg
           test -f "dist-pkg/${{ steps.meta.outputs.tarball }}"
 
       - name: Upload tarball artifact

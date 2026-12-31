@@ -1,0 +1,168 @@
+# Package and publish shirone-reader (MIT) as a verified GitHub Release tarball and npm stage.
+# Triggered independently via tag: shirone-reader-v<version> (e.g. shirone-reader-v0.2.2).
+name: release-shirone-reader
+
+on:
+  push:
+    tags: ["shirone-reader-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      pkg_name: ${{ steps.meta.outputs.pkg_name }}
+      version: ${{ steps.meta.outputs.version }}
+      tarball: ${{ steps.meta.outputs.tarball }}
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          check-latest: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Verify tag matches _shared/shirone-reader/package.json version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg_ver="$(node -p "JSON.parse(require('fs').readFileSync('_shared/shirone-reader/package.json','utf8')).version")"
+          pkg_name="$(node -p "JSON.parse(require('fs').readFileSync('_shared/shirone-reader/package.json','utf8')).name")"
+          tag_ver="${GITHUB_REF_NAME#shirone-reader-v}"
+          if [ "$tag_ver" != "$pkg_ver" ]; then
+            echo "FAIL: tag ${GITHUB_REF_NAME} does not match _shared/shirone-reader/package.json version ${pkg_ver}" >&2
+            exit 1
+          fi
+          slug_name="${pkg_name#@}"
+          slug_name="${slug_name//\//-}"
+          tarball="${slug_name}-${pkg_ver}.tgz"
+          echo "pkg_name=${pkg_name}" >> "$GITHUB_OUTPUT"
+          echo "version=${pkg_ver}" >> "$GITHUB_OUTPUT"
+          echo "tarball=${tarball}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Einfacht seal and gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet 'cryptography==51.0.1'
+          python zreflect/trust.py --verify-seal
+          pnpm gates
+
+      - name: Test and pack shirone-reader (MIT)
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --dir _shared/shirone-reader test
+          mkdir -p dist-pkg
+          pnpm --dir _shared/shirone-reader pack --pack-destination ../../dist-pkg
+          test -f "dist-pkg/${{ steps.meta.outputs.tarball }}"
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: shirone-reader-release-tarball
+          path: dist-pkg/${{ steps.meta.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: write
+    steps:
+      - name: Download verified tarball
+        uses: actions/download-artifact@v8
+        with:
+          name: shirone-reader-release-tarball
+          path: dist-pkg
+
+      - name: Attest tarball with GitHub OIDC
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist-pkg/${{ needs.verify.outputs.tarball }}
+
+      - name: Create SHA-256 checksum and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARBALL: ${{ needs.verify.outputs.tarball }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist-pkg && sha256sum "${TARBALL}" > "${TARBALL}.sha256")
+          notes="$(printf 'Install via pnpm:\n\n```bash\npnpm add shirone-reader@%s\n# or from GitHub Release tarball:\npnpm add https://github.com/%s/releases/download/%s/%s\n```\n' "${{ needs.verify.outputs.version }}" "${GH_REPO}" "${GITHUB_REF_NAME}" "${TARBALL}")"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "::notice::GitHub Release ${GITHUB_REF_NAME} already exists; skipping create."
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              "dist-pkg/${TARBALL}" \
+              "dist-pkg/${TARBALL}.sha256" \
+              --title "${GITHUB_REF_NAME}" \
+              --notes "${notes}" \
+              --generate-notes
+          fi
+
+  npm-publish:
+    needs: [verify, github-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Download verified tarball
+        uses: actions/download-artifact@v8
+        with:
+          name: shirone-reader-release-tarball
+          path: dist-pkg
+
+      - name: Stage verified tarball on npm (OIDC Trusted Publishing; human approves with 2FA)
+        env:
+          PKG_NAME: ${{ needs.verify.outputs.pkg_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TARBALL: ${{ needs.verify.outputs.tarball }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "npm version: $(npm --version)"
+          if npm view "${PKG_NAME}@${VERSION}" version --registry https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "::notice::${PKG_NAME}@${VERSION} is already published on npm; skipping."
+            exit 0
+          fi
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            NODE_AUTH_TOKEN="${NPM_TOKEN}" npm stage publish "./dist-pkg/${TARBALL}" \
+              --registry https://registry.npmjs.org/ \
+              --provenance \
+              --access public
+          else
+            npm stage publish "./dist-pkg/${TARBALL}" \
+              --registry https://registry.npmjs.org/ \
+              --provenance \
+              --access public
+          fi
+          echo "::notice::Staged ${PKG_NAME}@${VERSION} on npm. Approve with 2FA via npmjs.com or: npm stage approve <stage-id>"

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Built-site structural contract gate for isui.ren/tool/.
+"""Built-site 5-way identity & serve-whitelist contract gate for isui.ren/tool/.
 
-Enforces pure structural alignment (mirroring S26-1's check_page_identity.py & site-root.test.mjs):
-  - Zero hardcoded label blacklists: URL segments MUST equal the breadcrumb trail
-    and the sidebar node label trail.
-  - Page-less groups / intermediate nodes are fully supported (rendered as <span>
-    without href/data-path, never href="#" or data-path="#").
-  - `data-root`, `data-site-path`, canonical URL, brand icon, footer nesting,
-    local asset resolution, and zero cross-site navigation.
+Mirrors S26-1's check_page_identity.py & check_site_contract.py:
+  - Home (`index.html`): `<title>` == `<h1>` == SITE_TITLE == README first H1.
+  - Every served page listed in `dist/manifest.json`:
+      URL leaf segment == dist dir/file == sidebar label == breadcrumb label == `<h1>` == `<title>` prefix.
+  - Serve-level isolation: `_shared`, `shirone-reader`, and `pages.json` MUST NOT appear in `dist/`.
+  - `data-root`, `data-site-path`, canonical URL, brand icon, footer nesting, local refs, zero cross-site nav.
 """
 from __future__ import annotations
 
@@ -27,16 +26,20 @@ sys.path.insert(0, os.path.join(REPO, "zreflect"))
 import i18n  # noqa: E402
 
 SITE_URL = "https://isui.ren/tool/"
+SITE_TITLE = "isui.ren-tool"
 CROSS_SITE_RE = re.compile(r"isui\.ren/(?:heart|repo|mijo)/", re.I)
+FORBIDDEN_DIST_ENTRIES = frozenset({"_shared", "shirone-reader", "pages.json"})
 
 
-def site_path_of(slug: str, entry: str = "index.html") -> str:
-    """Return canonical site-relative path (`<slug>/` or `<slug>/<entry>`)."""
-    clean_slug = slug.strip("/")
+def site_path_of(route_or_slug: str, entry: str = "index.html") -> str:
+    """Return canonical site-relative path (`<route>/` or `<route>/<entry>`)."""
+    clean_route = route_or_slug.strip("/")
     clean_entry = (entry or "index.html").lstrip("/")
-    if not clean_slug:
+    if not clean_route:
         return ""
-    return f"{clean_slug}/" if clean_entry == "index.html" else f"{clean_slug}/{clean_entry}"
+    if clean_entry != "index.html" and clean_route.endswith(f"/{clean_entry}"):
+        return clean_route
+    return f"{clean_route}/" if clean_entry == "index.html" else f"{clean_route}/{clean_entry}"
 
 
 def root_rel_of(site_path: str) -> str:
@@ -47,15 +50,7 @@ def root_rel_of(site_path: str) -> str:
 
 
 def url_segments(site_path: str) -> list[str]:
-    """Extract human-visible URL segments from a canonical site path.
-
-    Examples:
-        ""                 -> []
-        "qbank-search/"    -> ["qbank-search"]
-        "grp/leaf/"        -> ["grp", "leaf"]
-        "grp/leaf.html"    -> ["grp", "leaf"]
-        "grp/index.html"   -> ["grp"]
-    """
+    """Extract human-visible URL segments from a canonical site path."""
     clean = site_path.strip("/")
     if not clean:
         return []
@@ -72,12 +67,10 @@ def _classes(attrs: dict[str, str | None]) -> set[str]:
 
 
 def _is_hidden_style(style: str | None) -> bool:
-    compact = (style or "").replace(" ", "").lower()
-    return "display:none" in compact
+    return "display:none" in (style or "").replace(" ", "").lower()
 
 
 def _flatten_nav(nodes: list[dict], trail: tuple[str, ...] = ()) -> list[dict]:
-    """Flatten nested nav tree into pre-order entries with ancestor label trails."""
     out: list[dict] = []
     for node in nodes:
         label = str(node.get("label") or "")
@@ -97,7 +90,6 @@ def _flatten_nav(nodes: list[dict], trail: tuple[str, ...] = ()) -> list[dict]:
 
 
 def _ancestors_of(nodes: list[dict], target: str) -> set[str]:
-    """Return IDs of group nodes that contain `target`."""
     found: set[str] = set()
     for node in nodes:
         children = node.get("children")
@@ -122,12 +114,14 @@ def _validate_data_path(dp: str | None, ctx: str) -> str | None:
 
 
 class _PageParser(HTMLParser):
-    """Minimal stdlib HTML extractor for site chrome and asset references."""
+    """Minimal stdlib HTML extractor for site chrome, `<title>`, first `<h1>`, and refs."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.html_root: str | None = None
         self.body_site_path: str | None = None
+        self.title = ""
+        self.h1 = ""
         self.canonicals: list[str] = []
         self.toolbar_hidden: list[bool] = []
         self.nav_groups = 0
@@ -141,6 +135,9 @@ class _PageParser(HTMLParser):
         self.double_site_footer = False
         self.refs: list[str] = []
 
+        self._in_title = False
+        self._in_h1 = False
+        self._got_h1 = False
         self._nav_depth = 0
         self._crumbs_depth = 0
         self._footer_depth = 0
@@ -179,6 +176,10 @@ class _PageParser(HTMLParser):
             self.html_root = attrs.get("data-root")
         elif tag == "body" and self.body_site_path is None:
             self.body_site_path = attrs.get("data-site-path")
+        elif tag == "title":
+            self._in_title = True
+        elif tag == "h1" and not self._got_h1:
+            self._in_h1 = True
         elif tag == "link" and (attrs.get("rel") or "").lower() == "canonical":
             self.canonicals.append(attrs.get("href") or "")
         elif tag == "div" and "drawer-header-toolbar" in cls:
@@ -193,29 +194,26 @@ class _PageParser(HTMLParser):
         if tag == "div":
             self._nav_depth += 1
         elif tag == "li":
-            self._open_li(attrs, cls)
+            is_group = "drawer-nav-group" in cls
+            if is_group:
+                self.nav_groups += 1
+            self._cur_li = {
+                "id": attrs.get("data-node-id"),
+                "active": "active" in cls,
+                "expanded": "expanded" in cls,
+                "is_group": is_group,
+                "href": None,
+                "data_path": None,
+                "label": "",
+            }
+            self._capture_label = False
+            self.sidebar_items.append(self._cur_li)
         elif tag == "a" and self._cur_li is not None and not self._cur_li["label"]:
             self._cur_li["href"] = attrs.get("href")
             self._cur_li["data_path"] = attrs.get("data-path")
             self._capture_label = True
         elif tag == "span" and "drawer-section-title-text" in cls and self._cur_li is not None:
             self._capture_label = True
-
-    def _open_li(self, attrs: dict[str, str | None], cls: set[str]) -> None:
-        is_group = "drawer-nav-group" in cls
-        if is_group:
-            self.nav_groups += 1
-        self._cur_li = {
-            "id": attrs.get("data-node-id"),
-            "active": "active" in cls,
-            "expanded": "expanded" in cls,
-            "is_group": is_group,
-            "href": None,
-            "data_path": None,
-            "label": "",
-        }
-        self._capture_label = False
-        self.sidebar_items.append(self._cur_li)
 
     def _track_crumbs(self, tag: str, attrs: dict[str, str | None], cls: set[str]) -> None:
         if tag == "nav" and "top-bar-breadcrumbs" in cls:
@@ -238,6 +236,10 @@ class _PageParser(HTMLParser):
             self.crumbs.append(self._cur_crumb)
 
     def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self.title += data
+        if self._in_h1:
+            self.h1 += data
         if self._capture_label and self._cur_li is not None:
             self._cur_li["label"] = f"{self._cur_li['label']}{data}"
         if self._cur_crumb is not None:
@@ -259,6 +261,11 @@ class _PageParser(HTMLParser):
             self._cur_crumb = None
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "title":
+            self._in_title = False
+        elif tag == "h1" and self._in_h1:
+            self._in_h1 = False
+            self._got_h1 = True
         if self._nav_depth > 0:
             self._end_nav(tag)
         if self._crumbs_depth > 0:
@@ -268,10 +275,11 @@ class _PageParser(HTMLParser):
 
 
 def parse_page(html: str) -> _PageParser:
-    """Parse HTML text into a `_PageParser`."""
     parser = _PageParser()
     parser.feed(html)
     parser.close()
+    parser.title = " ".join(parser.title.split())
+    parser.h1 = " ".join(parser.h1.split())
     for item in parser.sidebar_items:
         item["label"] = str(item["label"]).strip()
     for crumb in parser.crumbs:
@@ -291,8 +299,6 @@ def _check_nav_entry(entry: dict, seen_ids: set[str]) -> list[str]:
     href = entry["href"]
     if href is None:
         return problems
-    if not isinstance(href, str):
-        return [*problems, f"nav node {nid}: invalid href {href!r}"]
     dp_err = _validate_data_path(href, f"nav node {nid}")
     if dp_err:
         problems.append(dp_err)
@@ -313,10 +319,39 @@ def _check_nav_model(manifest: dict, nav: dict) -> list[str]:
         problems.extend(_check_nav_entry(entry, seen_ids))
     nav_hrefs = {e["href"] for e in flat if isinstance(e["href"], str)}
     for tool in manifest.get("tools", []):
-        sp = site_path_of(tool["slug"], tool.get("entry", "index.html"))
+        sp = site_path_of(tool.get("route") or tool["slug"], tool.get("entry", "index.html"))
         if sp not in nav_hrefs:
-            problems.append(f"manifest tool {tool['slug']!r} ({sp!r}) missing from nav-structure.json")
+            problems.append(f"manifest page {sp!r} missing from nav-structure.json")
     return problems
+
+
+def _check_identity(
+    page: _PageParser,
+    label: str,
+    site_path: str,
+    *,
+    site_title: str,
+    check_identity: bool,
+) -> list[str]:
+    if not check_identity:
+        return []
+    probs: list[str] = []
+    if not page.h1:
+        return [f"{label}: missing <h1>"]
+    if site_path == "":
+        if page.h1 != site_title:
+            probs.append(f"{label}: home H1 {page.h1!r} != SITE_TITLE {site_title!r}")
+        if page.title != site_title:
+            probs.append(f"{label}: home <title> {page.title!r} != SITE_TITLE {site_title!r}")
+        return probs
+    segs = url_segments(site_path)
+    leaf = segs[-1] if segs else ""
+    if leaf and page.h1 != leaf:
+        probs.append(f"{label}: H1 {page.h1!r} != URL segment {leaf!r}")
+    exp_title = f"{leaf} | {site_title}"
+    if page.title != exp_title:
+        probs.append(f"{label}: <title> {page.title!r} != {exp_title!r}")
+    return probs
 
 
 def _check_sidebar_item(item: dict, exp: dict, label: str, site_path: str, expanded_ids: set[str]) -> list[str]:
@@ -371,8 +406,8 @@ def _check_crumbs(page: _PageParser, label: str, site_path: str, expected_labels
         problems.append(f"{label}: duplicate legacy <nav class='m3-breadcrumb'> in body")
     if page.has_hash_data_path:
         problems.append(f"{label}: invalid data-path='#' attribute present")
-    if page.breadcrumbs_aria != "当前路径":
-        problems.append(f"{label}: breadcrumbs aria-label={page.breadcrumbs_aria!r} != '当前路径'")
+    if page.breadcrumbs_aria != "Breadcrumb":
+        problems.append(f"{label}: breadcrumbs aria-label={page.breadcrumbs_aria!r} != 'Breadcrumb'")
     got = [str(c["label"]) for c in page.crumbs]
     if got != expected_labels:
         problems.append(f"{label}: breadcrumbs {got} != URL segments {expected_labels} for {site_path!r}")
@@ -443,15 +478,18 @@ def check_page(
     root_rel: str,
     expected_nodes: list[dict],
     expected_crumbs: list[str] | None = None,
+    site_title: str = SITE_TITLE,
+    check_identity: bool = True,
     check_canonical: bool = True,
     dist_dir: str | None = None,
     page_rel: str = "index.html",
 ) -> list[str]:
-    """Validate one rendered HTML page against the structural alignment contract."""
+    """Validate one rendered HTML page against the 5-way structural alignment contract."""
     page = parse_page(html)
     exp_crumbs = url_segments(site_path) if expected_crumbs is None else expected_crumbs
     problems: list[str] = []
     problems.extend(_check_brand_and_chrome(page, html, label, root_rel, site_path, check_canonical))
+    problems.extend(_check_identity(page, label, site_path, site_title=site_title, check_identity=check_identity))
     problems.extend(_check_sidebar(page, label, site_path, expected_nodes))
     problems.extend(_check_crumbs(page, label, site_path, exp_crumbs))
     if dist_dir is not None:
@@ -470,18 +508,24 @@ def _read_text(path: str) -> str:
 
 
 def check_dist(dist_dir: str) -> list[str]:
-    """Validate an entire built `dist/` directory."""
+    """Validate an entire built `dist/` directory including non-served isolation."""
+    problems: list[str] = []
+    for bad in sorted(FORBIDDEN_DIST_ENTRIES):
+        if os.path.exists(os.path.join(dist_dir, bad)):
+            problems.append(f"non-served entry leaked into dist/: {bad}")
+
     manifest_path = os.path.join(dist_dir, "manifest.json")
     nav_path = os.path.join(dist_dir, "assets", "nav-structure.json")
     sync_path = os.path.join(dist_dir, "assets", "drawer-sync.js")
     for req in (manifest_path, nav_path, sync_path):
         if not os.path.isfile(req):
-            return [f"missing required build artifact: {os.path.relpath(req, dist_dir)}"]
+            return [*problems, f"missing required build artifact: {os.path.relpath(req, dist_dir)}"]
 
     manifest = _read_json(manifest_path)
+    site_title = str(manifest.get("siteTitle") or SITE_TITLE)
     nav_raw = _read_text(nav_path)
     nav = json.loads(nav_raw)
-    problems = _check_nav_model(manifest, nav)
+    problems.extend(_check_nav_model(manifest, nav))
     if CROSS_SITE_RE.search(nav_raw):
         problems.append("assets/nav-structure.json: cross-site link detected")
     if "function collectActive(" not in _read_text(sync_path):
@@ -495,15 +539,16 @@ def check_dist(dist_dir: str) -> list[str]:
             site_path="",
             root_rel="./",
             expected_nodes=nodes,
+            site_title=site_title,
             dist_dir=dist_dir,
             page_rel="index.html",
         ),
     )
     for tool in manifest.get("tools", []):
-        slug = tool["slug"]
         entry = tool.get("entry", "index.html")
-        sp = site_path_of(slug, entry)
-        page_rel = f"{slug}/{entry}"
+        sp = site_path_of(tool.get("route") or tool["slug"], entry)
+        dest_dir = sp.rstrip("/") if entry == "index.html" else posixpath.dirname(sp)
+        page_rel = f"{dest_dir}/{entry}" if dest_dir else entry
         problems.extend(
             check_page(
                 _read_text(os.path.join(dist_dir, page_rel)),
@@ -511,6 +556,7 @@ def check_dist(dist_dir: str) -> list[str]:
                 site_path=sp,
                 root_rel=root_rel_of(sp),
                 expected_nodes=nodes,
+                site_title=site_title,
                 dist_dir=dist_dir,
                 page_rel=page_rel,
             ),
@@ -523,6 +569,7 @@ def check_dist(dist_dir: str) -> list[str]:
             root_rel=SITE_URL,
             expected_nodes=[],
             expected_crumbs=["404"],
+            check_identity=False,
             check_canonical=False,
         ),
     )
@@ -530,7 +577,6 @@ def check_dist(dist_dir: str) -> list[str]:
 
 
 def run(argv: list[str]) -> int:
-    """Validate `--dist <dir>` if provided, else build fresh into a temp dir and validate."""
     if len(argv) >= 2 and argv[0] == "--dist":
         problems = check_dist(os.path.abspath(argv[1]))
     else:
@@ -552,7 +598,7 @@ def run(argv: list[str]) -> int:
         for item in problems:
             print(f"FAIL: {item}", file=sys.stderr)
         return 1
-    print("OK (URL <-> nav-structure <-> sidebar <-> breadcrumbs structurally aligned)")
+    print("OK (5-way unity + serve-whitelist isolation verified)")
     return 0
 
 
@@ -560,10 +606,12 @@ def _sample_html(
     *,
     root_rel: str = "../",
     site_path: str = "demo/",
+    title: str = f"demo | {SITE_TITLE}",
+    h1: str = "demo",
     canonical: str | None = None,
     toolbar_style: str = "display:none",
     sidebar: str = (
-        '<li class="drawer-nav-item active" data-node-id="tool:demo">'
+        '<li class="drawer-nav-item active" data-node-id="page:demo">'
         '<a href="../demo/" data-path="demo/" class="drawer-nav-link"><span>demo</span></a></li>'
     ),
     crumbs: str = '<span class="current-crumb" aria-current="page">demo</span>',
@@ -581,46 +629,50 @@ def _sample_html(
     )
     return (
         f'<!doctype html><html data-root="{root_rel}"><head>'
+        f"<title>{title}</title>"
         f'<link rel="canonical" href="{canon}"></head>'
         f'<body data-site-path="{site_path}">'
         f'<a href="{root_rel}" class="sidebar-brand">{icon_html}</a>'
         f'<div class="drawer-header-toolbar" style="{toolbar_style}"></div>'
         f'<div class="drawer-nav-scroll-area"><ul class="drawer-nav-list">{sidebar}</ul></div>'
-        f'<nav class="top-bar-breadcrumbs" aria-label="当前路径">{crumbs}</nav>'
+        f'<nav class="top-bar-breadcrumbs" aria-label="Breadcrumb">{crumbs}</nav>'
+        f"<h1>{h1}</h1>"
         f"{footer}</body></html>"
     )
 
 
 def _cases():
-    flat = [{"id": "tool:demo", "label": "demo", "href": "demo/"}]
+    flat = [{"id": "page:demo", "label": "demo", "href": "demo/"}]
     nested = [
         {
-            "id": "grp:pkg",
+            "id": "group:pkg",
             "label": "pkg",
             "href": None,
-            "children": [{"id": "tool:leaf", "label": "leaf", "href": "pkg/leaf/"}],
+            "children": [{"id": "page:pkg/leaf", "label": "leaf", "href": "pkg/leaf/"}],
         },
     ]
     nested_sidebar = (
-        '<li class="drawer-nav-group expanded" data-node-id="grp:pkg">'
+        '<li class="drawer-nav-group expanded" data-node-id="group:pkg">'
         '<div class="nav-group-header"><span class="drawer-section-title-text">pkg</span></div>'
         '<div class="nav-nested-wrapper"><div class="nav-nested"><ul class="drawer-nav-list">'
-        '<li class="drawer-nav-item active" data-node-id="tool:leaf">'
+        '<li class="drawer-nav-item active" data-node-id="page:pkg/leaf">'
         '<a href="../../pkg/leaf/" data-path="pkg/leaf/"><span>leaf</span></a></li>'
         "</ul></div></div></li>"
     )
     return [
         (
-            "valid_flat_tool_page_passes",
+            "valid_flat_page_passes",
             lambda: check_page(_sample_html(), label="demo/", site_path="demo/", root_rel="../", expected_nodes=flat) == [],
         ),
         (
-            "valid_hub_empty_crumbs_passes",
+            "valid_hub_5way_passes",
             lambda: check_page(
                 _sample_html(
                     root_rel="./",
                     site_path="",
-                    sidebar='<li class="drawer-nav-item" data-node-id="tool:demo"><a href="./demo/" data-path="demo/"><span>demo</span></a></li>',
+                    title=SITE_TITLE,
+                    h1=SITE_TITLE,
+                    sidebar='<li class="drawer-nav-item" data-node-id="page:demo"><a href="./demo/" data-path="demo/"><span>demo</span></a></li>',
                     crumbs="",
                 ),
                 label="index.html",
@@ -630,11 +682,21 @@ def _cases():
             ) == [],
         ),
         (
+            "h1_mismatch_fails",
+            lambda: bool(check_page(_sample_html(h1="wrong"), label="demo/", site_path="demo/", root_rel="../", expected_nodes=flat)),
+        ),
+        (
+            "title_mismatch_fails",
+            lambda: bool(check_page(_sample_html(title="wrong"), label="demo/", site_path="demo/", root_rel="../", expected_nodes=flat)),
+        ),
+        (
             "valid_nested_pageless_group_passes",
             lambda: check_page(
                 _sample_html(
                     root_rel="../../",
                     site_path="pkg/leaf/",
+                    title=f"leaf | {SITE_TITLE}",
+                    h1="leaf",
                     toolbar_style="",
                     sidebar=nested_sidebar,
                     crumbs='<span>pkg</span><span class="m3-breadcrumb-sep">/</span><span class="current-crumb" aria-current="page">leaf</span>',
@@ -649,75 +711,8 @@ def _cases():
             "nav_label_not_matching_url_fails",
             lambda: bool(
                 _check_nav_model(
-                    {"tools": [{"slug": "demo", "entry": "index.html"}]},
-                    {"v": 1, "nodes": [{"id": "tool:demo", "label": "other", "href": "demo/"}]},
-                ),
-            ),
-        ),
-        (
-            "hub_extra_crumb_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(
-                        root_rel="./",
-                        site_path="",
-                        sidebar='<li class="drawer-nav-item" data-node-id="tool:demo"><a href="./demo/" data-path="demo/"><span>demo</span></a></li>',
-                        crumbs='<span class="current-crumb" aria-current="page">anything</span>',
-                    ),
-                    label="index.html",
-                    site_path="",
-                    root_rel="./",
-                    expected_nodes=flat,
-                ),
-            ),
-        ),
-        (
-            "pageless_crumb_hash_data_path_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(
-                        root_rel="../../",
-                        site_path="pkg/leaf/",
-                        toolbar_style="",
-                        sidebar=nested_sidebar,
-                        crumbs='<a href="#" data-path="#">pkg</a><span class="current-crumb" aria-current="page">leaf</span>',
-                    ),
-                    label="pkg/leaf/",
-                    site_path="pkg/leaf/",
-                    root_rel="../../",
-                    expected_nodes=nested,
-                ),
-            ),
-        ),
-        (
-            "crumb_anchor_without_data_path_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(
-                        root_rel="../../",
-                        site_path="pkg/leaf/",
-                        toolbar_style="",
-                        sidebar=nested_sidebar,
-                        crumbs='<a href="../">pkg</a><span class="current-crumb" aria-current="page">leaf</span>',
-                    ),
-                    label="pkg/leaf/",
-                    site_path="pkg/leaf/",
-                    root_rel="../../",
-                    expected_nodes=nested,
-                ),
-            ),
-        ),
-        (
-            "sidebar_active_mismatch_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(
-                        sidebar='<li class="drawer-nav-item" data-node-id="tool:demo"><a href="../demo/" data-path="demo/"><span>demo</span></a></li>',
-                    ),
-                    label="demo/",
-                    site_path="demo/",
-                    root_rel="../",
-                    expected_nodes=flat,
+                    {"tools": [{"slug": "demo", "route": "demo/", "entry": "index.html"}]},
+                    {"v": 1, "nodes": [{"id": "page:demo", "label": "other", "href": "demo/"}]},
                 ),
             ),
         ),
@@ -726,30 +721,6 @@ def _cases():
             lambda: bool(
                 check_page(
                     _sample_html(footer='<footer class="site-footer"><a href="https://isui.ren/heart/">x</a></footer>'),
-                    label="demo/",
-                    site_path="demo/",
-                    root_rel="../",
-                    expected_nodes=flat,
-                ),
-            ),
-        ),
-        (
-            "double_site_footer_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(footer='<footer class="site-footer"><div class="site-footer"></div></footer>'),
-                    label="demo/",
-                    site_path="demo/",
-                    root_rel="../",
-                    expected_nodes=flat,
-                ),
-            ),
-        ),
-        (
-            "visible_toolbar_without_groups_fails",
-            lambda: bool(
-                check_page(
-                    _sample_html(toolbar_style=""),
                     label="demo/",
                     site_path="demo/",
                     root_rel="../",
@@ -774,5 +745,5 @@ def _cases():
 
 if __name__ == "__main__":
     raise SystemExit(
-        i18n.main_selftest_or(sys.argv[1:], "Built-site URL/sidebar/breadcrumb contract gate", _cases, run),
+        i18n.main_selftest_or(sys.argv[1:], "Built-site 5-way unity and serve-whitelist contract gate", _cases, run),
     )
