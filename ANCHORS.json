@@ -1,12 +1,15 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "aa79f6831a7f7e7dc35da5ac44b95085f7d2df4913f876cc79abf0f2110ec475",
+  "knobs_sha256": "601c31cbdbf3be9254d1fc12f3810960ed2100b351b82919bb1d1f88c6c2b3de",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "c5f9354496e51d2f35fd165d6597266cee13ab5576413119a38f790f0e165ba6",
+    "reflect-local/check_license.py": "32d57efe750eee657a184fbf8178a155c8fd6d5f82260a3ab4a72b3f6e0a9b2a",
     "reflect-local/check_links.py": "59142df55d77c8b69b77c1f4111889b05960be225703257a0c38cc2de6e52fa1",
     "reflect-local/check_site_contract.py": "43d5f1ec31a87e3fe681a2662b01958a785a7f6c676efb35f11167c89eb53416",
     "reflect-local/check_whitelist.py": "fb5898176a3b46f7b2bd47d014d5c9d82f0eba1e008b157b9e0b499fc6cd6c60",
-    "reflect-local/hook.py": "4d32a1c412dcea2fcecd328cf89753d8fed43025118dd377678370296424ecf3"
+    "reflect-local/hook.py": "4d32a1c412dcea2fcecd328cf89753d8fed43025118dd377678370296424ecf3",
+    "reflect-local/static-contract/check-license-l2.py": "c9e3b4fb081c1cf3148d270156f48eac120d51a18680c8f55d8db95899feb1c4",
+    "reflect-local/static-contract/check-ort.py": "52c4dbf5cf97b3167b3b6bf87f81f37747f0787476964b6a0478352362d2ed97"
   },
   "policy_files": {
     "reflect-local/ruff.toml": "794c5af48012d14197e6bea3ecd26b7bf209f4ce347188faa292cf98b55634c5",

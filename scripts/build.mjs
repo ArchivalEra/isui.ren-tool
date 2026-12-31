@@ -633,6 +633,10 @@ export function buildSite({
     if (fs.existsSync(rootLicensePath)) {
       fs.copyFileSync(rootLicensePath, path.join(stageDir, "LICENSE"));
     }
+    const rootLicensesManifestPath = path.join(REPO_ROOT, "licenses.json");
+    if (fs.existsSync(rootLicensesManifestPath)) {
+      fs.copyFileSync(rootLicensesManifestPath, path.join(stageDir, "licenses.json"));
+    }
 
     fs.writeFileSync(
       path.join(stageDir, "index.html"),

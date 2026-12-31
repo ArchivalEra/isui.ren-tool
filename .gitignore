@@ -10,6 +10,7 @@
 !/LICENSE
 !/README.md
 !/knobs.json
+!/licenses.json
 !/package.json
 !/pnpm-lock.yaml
 !/secrets.json
@@ -84,11 +85,21 @@
 
 # ---- local hooks & gates ----
 !/reflect-local/check_doc_paths.py
+!/reflect-local/check_license.py
 !/reflect-local/check_links.py
 !/reflect-local/check_site_contract.py
 !/reflect-local/check_whitelist.py
 !/reflect-local/hook.py
 !/reflect-local/ruff.toml
+!/reflect-local/static-contract/check-license-l2.py
+!/reflect-local/static-contract/check-ort.py
+!/reflect-local/static-contract/data/NOTICE
+!/reflect-local/static-contract/data/matrixseq.json
+!/reflect-local/static-contract/data/spdx-exceptions.json
+!/reflect-local/static-contract/data/spdx-licenses.json
+!/reflect-local/static-contract/ort/NOTICE
+!/reflect-local/static-contract/ort/evaluator.rules.kts
+!/reflect-local/static-contract/ort/license-classifications.yml
 
 # ---- Einfacht sealed core ----
 !/zreflect/SEAL.json

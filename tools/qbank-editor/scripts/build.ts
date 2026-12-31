@@ -137,6 +137,10 @@ function copyKatexAssets(destRoot: string): void {
   fs.mkdirSync(fontsDir, { recursive: true });
 
   fs.copyFileSync(path.join(katexDist, "katex.min.js"), path.join(assetsDir, "katex.min.js"));
+  const katexLicense = path.join(ROOT, "node_modules", "katex", "LICENSE");
+  if (fs.existsSync(katexLicense)) {
+    fs.copyFileSync(katexLicense, path.join(assetsDir, "LICENSE"));
+  }
 
   const cssRaw = fs.readFileSync(path.join(katexDist, "katex.min.css"), "utf8");
   const cssWoff2Only = cssRaw.replace(/src:([^;}]+)/g, (_m, srcList: string) => {

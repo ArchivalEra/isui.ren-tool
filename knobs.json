@@ -73,6 +73,13 @@
     {
       "argv": [
         "{python}",
+        "reflect-local/check_license.py"
+      ],
+      "continue": true
+    },
+    {
+      "argv": [
+        "{python}",
         "zreflect/check_facts_replay.py"
       ]
     },

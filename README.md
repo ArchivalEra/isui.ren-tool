@@ -39,4 +39,4 @@ pnpm gates
 
 ## 许可
 
-站点壳与根构建器基于 [AGPL-3.0](LICENSE) 发布；`shirone-reader` 为 `MIT`；各工具许可证以其目录 `LICENSE` 及 `tool.json#license` 为准（如 `qbank-search` 为 `MPL-2.0`）。
+站点壳与根构建器基于 [AGPL-3.0-only](LICENSE) 发布；分发的各工具包（`qbank-search`、`qbank-editor`、`qbank-stage`）基于 `MPL-2.0` 发布；`shirone-reader` 与 KaTeX 为 `MIT`；许可证清单见 [`licenses.json`](licenses.json)（Static-Contract `l2.1`）。

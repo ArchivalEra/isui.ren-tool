@@ -1,0 +1,64 @@
+{
+  "schema": "l2.1",
+  "name": "isui.ren-tool",
+  "version": "0.1.0",
+  "copyright": "Copyright (c) 2026 ArchivalEra",
+  "license": "AGPL-3.0-only",
+  "licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "localLicense": "LICENSE",
+  "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/tag/qbank-search-v0.3.2",
+  "components": {
+    "site_code": {
+      "name": "isui.ren-tool 根聚合站与构建器",
+      "version": "0.1.0",
+      "license": "AGPL-3.0-only",
+      "licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "localLicense": "LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/tag/qbank-search-v0.3.2",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "shirone_reader": {
+      "name": "shirone-reader 阅读壳层与主题",
+      "version": "0.1.0",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "localLicense": "assets/shirone-reader/LICENSE",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "katex": {
+      "name": "KaTeX",
+      "version": "0.16.47",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/KaTeX/KaTeX/blob/v0.16.47/LICENSE",
+      "localLicense": "qbank-search/assets/katex/LICENSE",
+      "copyright": "Copyright (c) 2013-2020 Khan Academy and other contributors"
+    },
+    "qbank_search": {
+      "name": "qbank-search 离线题库检索",
+      "version": "0.3.2",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "qbank-search/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.2/qbank-search-0.3.2.tgz",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "qbank_editor": {
+      "name": "qbank-editor JSONL 题库编辑器",
+      "version": "0.1.0",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "qbank-editor/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.0/qbank-editor-0.1.0.tgz",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "qbank_stage": {
+      "name": "qbank-stage 站根 JSONL 暂存区",
+      "version": "0.1.0",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "qbank-stage/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.0/qbank-stage-0.1.0.tgz",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    }
+  }
+}
